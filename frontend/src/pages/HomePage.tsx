@@ -8,6 +8,7 @@ import Button from '../components/Button';
 import FeatureCard from '../components/FeatureCard';
 import MinimalFooter from '../components/MinimalFooter';
 import StaticAvatar, { StaticAvatarRef } from '../components/StaticAvatar';
+import BoltBadge from '../components/BoltBadge';
 import '../styles/HomePage.css';
 
 const HomePage: React.FC = () => {
@@ -34,6 +35,13 @@ const HomePage: React.FC = () => {
   return (
     <div className="home-page">
       <Navbar LogoComponent={Logo} />
+      
+      {/* Bolt.new Badge - Required for hackathon submission */}
+      <BoltBadge 
+        variant="black" 
+        position="top-right" 
+        size="medium"
+      />
 
       <section className="hero">
         <div className="hero-content">
