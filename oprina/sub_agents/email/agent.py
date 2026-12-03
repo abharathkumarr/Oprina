@@ -2,11 +2,12 @@
 
 from google.adk.agents import Agent
 
+from oprina.global_gemini import GlobalGemini
 from oprina.sub_agents.email import prompt
 from oprina.tools.gmail import GMAIL_TOOLS
 
 email_agent = Agent(
-    model="gemini-2.0-flash",
+    model=GlobalGemini(model="gemini-3.5-flash"),
     name="email_agent",
     description="Handles Gmail operations with direct API access and session state integration",
     instruction=prompt.EMAIL_AGENT_INSTR,

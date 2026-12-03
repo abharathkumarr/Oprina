@@ -176,6 +176,19 @@ def get_oauth_credentials(user_id: str, service_type: str) -> Optional[Credentia
             logger.error(f"Missing access_token or refresh_token for {service_type}")
             return None
         
+        if service_type == "gmail":
+            scopes = [
+                'https://www.googleapis.com/auth/gmail.readonly',
+                'https://www.googleapis.com/auth/gmail.send',
+                'https://www.googleapis.com/auth/gmail.modify',
+            ]
+        else:
+            scopes = [
+                'https://www.googleapis.com/auth/calendar',
+                'https://www.googleapis.com/auth/calendar.settings.readonly',
+                'https://www.googleapis.com/auth/calendar.events',
+            ]
+
         # Create credentials object
         creds = Credentials(
             token=tokens.get('access_token'),
@@ -183,9 +196,7 @@ def get_oauth_credentials(user_id: str, service_type: str) -> Optional[Credentia
             token_uri='https://oauth2.googleapis.com/token',
             client_id=client_id,  # ✅ Use environment fallback
             client_secret=client_secret,  # ✅ Use environment fallback
-            scopes=['https://www.googleapis.com/auth/gmail.readonly',
-                   'https://www.googleapis.com/auth/gmail.send',
-                   'https://www.googleapis.com/auth/gmail.modify']
+            scopes=scopes
         )
         
         logger.info(f"Successfully loaded {service_type} credentials for user {user_id}")

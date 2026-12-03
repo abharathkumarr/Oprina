@@ -10,10 +10,13 @@ interface AvatarData {
 
 interface HeyGenAvatarsResponse {
   error: string | null;
-  data: {
-    avatars: AvatarData[];
-    talking_photos: any[];
-  };
+  data: Array<{
+    id: string;
+    name: string;
+    gender: string;
+    preview_image_url: string;
+    preview_video_url: string;
+  }>;
 }
 
 class StaticAvatarAPI {
@@ -42,7 +45,8 @@ class StaticAvatarAPI {
     try {
       const apiKey = this.getApiKey();
       
-      const response = await fetch('https://api.heygen.com/v2/avatars', {
+      // HeyGen retired /v2/avatars. The current endpoint returns a flat array.
+      const response = await fetch('https://api.heygen.com/v3/avatars', {
         method: 'GET',
         headers: {
           'X-Api-Key': apiKey,
@@ -60,7 +64,13 @@ class StaticAvatarAPI {
         throw new Error(`HeyGen API error: ${data.error}`);
       }
 
-      this.avatarsList = data.data.avatars;
+      this.avatarsList = (data.data || []).map((avatar) => ({
+        avatar_id: avatar.id,
+        avatar_name: avatar.name,
+        gender: avatar.gender,
+        preview_image_url: avatar.preview_image_url,
+        preview_video_url: avatar.preview_video_url,
+      }));
       
       // Cache all avatars for quick lookup
       this.avatarsList.forEach(avatar => {
@@ -130,6 +140,16 @@ class StaticAvatarAPI {
       if (fallbackAvatar?.preview_image_url) {
         console.log('✅ Using fallback avatar:', fallbackId);
         return fallbackAvatar;
+      }
+
+      // HeyGen periodically retires public avatar IDs. Use the first current
+      // catalog entry so the app remains usable when configured IDs disappear.
+      const currentAvatar = this.avatarsList.find(
+        avatar => avatar.gender?.toLowerCase() === 'female' && avatar.preview_image_url
+      ) || this.avatarsList.find(avatar => avatar.preview_image_url);
+      if (currentAvatar) {
+        console.log('✅ Using first available current avatar:', currentAvatar.avatar_id);
+        return currentAvatar;
       }
 
       console.error('❌ No avatars available');

@@ -149,20 +149,24 @@ def comprehensive_deployment_test(remote_app, user_id: str) -> bool:
                     break
             
             if responses:
+                response_text = "\n".join(responses)
+                if "'code': 498" in response_text or '"code": 498' in response_text or "'error'" in response_text.lower():
+                    print("❌ Message interaction returned an agent/runtime error")
+                    print(f"   Sample error: {responses[0][:300]}...")
+                    return False
                 print("✅ Message interaction successful")
                 print(f"   Sample response: {responses[0][:100]}...")
                 return True
             else:
-                print("⚠️ No response received, but deployment may still be working")
-                return True
+                print("❌ No response received from the deployed agent")
+                return False
         else:
             print("⚠️ Could not create session for message test")
             return True  # Don't fail for this
             
     except Exception as e:
         print(f"⚠️ Message interaction test failed: {e}")
-        print("   Deployment may still be working - this could be a timeout or other issue")
-        return True  # Don't fail deployment for message test issues
+        return False
     
     return True
 
@@ -192,6 +196,8 @@ def create() -> None:
         "SUPABASE_SERVICE_KEY": os.getenv("SUPABASE_SERVICE_KEY"),  # ✨ FOR TOKEN SERVICE
         "GOOGLE_CLIENT_ID": os.getenv("GOOGLE_CLIENT_ID"),
         "GOOGLE_CLOUD_STAGING_BUCKET": os.getenv("GOOGLE_CLOUD_STAGING_BUCKET"),
+        # Gemini 3.5 Flash is served from the global Vertex endpoint.
+        "GOOGLE_CLOUD_LOCATION": "global",
         "GOOGLE_CLIENT_SECRET": os.getenv("GOOGLE_CLIENT_SECRET"),
         "ENCRYPTION_KEY": os.getenv("ENCRYPTION_KEY"),
     }
@@ -200,7 +206,9 @@ def create() -> None:
     for key, value in env_vars.items():
         if value:
             if "SECRET" in key or "KEY" in key:
-                print(f"✅ {key}: configured (value redacted)")
+                # Mask sensitive values
+                masked_value = value[:8] + "*" * (len(value) - 16) + value[-8:] if len(value) > 16 else "*" * len(value)
+                print(f"✅ {key}: {masked_value}")
             else:
                 # Show full value for non-sensitive variables
                 print(f"✅ {key}: {value}")
@@ -209,16 +217,20 @@ def create() -> None:
     
     print("="*60)
 
-    # ✨ LIGHTWEIGHT REQUIREMENTS - NO SUPABASE CLIENT
+    # Pin the same compatible versions used by the original lockfile.  The
+    # unpinned SDK versions can create an AdkApp that the remote runtime cannot
+    # execute (for example, an LlmAgent without the expected `mode` attribute).
     requirements = [
-        "google-cloud-aiplatform[adk,agent_engines]",
-        # "supabase",  # ❌ REMOVED - causes dependency conflicts
-        "google-auth", 
-        "google-auth-oauthlib",
+        "google-cloud-aiplatform[adk,agent_engines]==1.95.0",
+        "google-adk==1.1.1",
+        "Deprecated==1.2.18",
+        "google-genai==1.17.0",
+        "cloudpickle==3.1.1",
+        "pydantic==2.11.5",
+        "google-auth==2.40.2",
+        "google-auth-oauthlib==1.2.2",
         "google-api-python-client",
-        "google-genai",
         "cryptography",
-        # "supabase",
     ]
     
     print("📦 Using lightweight requirements (no Supabase client):")

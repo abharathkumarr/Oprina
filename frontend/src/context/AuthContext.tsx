@@ -92,9 +92,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Initialize auth state
   useEffect(() => {
+    const restoreOAuthSessionFromUrl = async () => {
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const accessToken = hashParams.get('access_token');
+      const refreshToken = hashParams.get('refresh_token');
+
+      if (!accessToken || !refreshToken) {
+        return null;
+      }
+
+      const { data, error } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      // Do not leave OAuth tokens in the address bar after Supabase accepts them.
+      window.history.replaceState(
+        {},
+        document.title,
+        `${window.location.pathname}${window.location.search}`
+      );
+
+      return data.session;
+    };
+
     const initializeAuth = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const restoredSession = await restoreOAuthSessionFromUrl();
+        const { data: { session: currentSession } } = await supabase.auth.getSession();
+        const session = restoredSession || currentSession;
         
         if (session?.user) {
           setUser(session.user);

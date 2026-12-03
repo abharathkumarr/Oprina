@@ -33,8 +33,22 @@ class MessageRepository:
             if "voice_metadata" not in message_data:
                 message_data["voice_metadata"] = {}
             
-            # Note: message_index will be auto-set by database trigger
-            # Don't set it manually unless specifically needed
+            # Older Supabase backups may not include the message-index trigger.
+            # Compute the next index here as a safe application-level fallback.
+            # If the trigger exists, supplying a value also prevents it from
+            # replacing the explicitly assigned index.
+            if message_data.get("message_index") is None:
+                latest = (
+                    self.db.table(self.table_name)
+                    .select("message_index")
+                    .eq("session_id", message_data.get("session_id"))
+                    .order("message_index", desc=True)
+                    .limit(1)
+                    .execute()
+                )
+                latest_rows = latest.data or []
+                latest_index = latest_rows[0].get("message_index") if latest_rows else 0
+                message_data["message_index"] = (latest_index or 0) + 1
             
             # Validate required fields
             required_fields = ["session_id", "user_id", "role", "content"]
