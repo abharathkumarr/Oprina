@@ -92,15 +92,7 @@ Both guides include:
 
 <table>
 <tr>
-    <td align="center">
-        <a href="https://github.com/rohith4444">
-            <img src="docs/images/Rohith profile pic.jpg" width="100px;" alt="Rohith Reddy Mandala"/>
-            <br />
-            <sub><b>Rohith Reddy Mandala</b></sub>
-        </a>
-        <br />
-        <sub>Project Creator & Lead Developer</sub>
-    </td>
+     
   <td align="center">
         <a href="https://github.com/abharathkumarr">
             <img src="https://github.com/abharathkumarr.png" width="100px;" alt="Bharath Kumar"/>
@@ -110,15 +102,7 @@ Both guides include:
         <br />
         <sub>Developer</sub>
     </td>
-    <td align="center">
-        <a href="https://github.com/calvinhoang203">
-            <img src="docs/images/Hieu_Professional_Photo.jpg" width="100px;" alt="Hieu Hoang (Calvin)"/>
-            <br />
-            <sub><b>Hieu Hoang (Calvin)</b></sub>
-        </a>
-        <br />
-        <sub>Developer</sub>
-    </td>
+    
 </tr>
 </table>
 
