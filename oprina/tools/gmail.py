@@ -986,7 +986,7 @@ def _process_with_ai(content: str, task_type: str, **kwargs) -> str:
         
         # Call Gemini API
         response = client.models.generate_content(
-            model="gemini-2.0-flash",
+            model="gemini-3.5-flash",
             contents=prompts.get(task_type, f"Process this email content:\n{content}")
         )
         

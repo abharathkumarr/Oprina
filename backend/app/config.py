@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     API_VERSION: str = "1.0.0"
     API_DESCRIPTION: str = "AI Agent API with HeyGen Avatar Integration"
     ALLOWED_HOSTS: List[str] = ["*"]
-    CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000,http://localhost:3001"
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://localhost:3001"
     
     # Supabase Configuration
     SUPABASE_URL: str = ""

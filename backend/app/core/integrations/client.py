@@ -3,6 +3,7 @@ Vertex AI Agent client for communicating with deployed Oprina agent.
 """
 
 import asyncio
+import re
 from typing import Optional, Dict, Any, AsyncGenerator
 from vertexai import agent_engines
 from google import genai
@@ -214,121 +215,73 @@ class VertexAgentClient:
         return optimized_response
     
     def optimize_for_voice(self, text: str) -> str:
-        """Make text voice-friendly using new Gen AI SDK."""
-        logger.info(f"🔍 VOICE OPTIMIZATION: Method called with {len(text)} characters")
-        
-        if not hasattr(self, '_gemini_client'):
-            self._setup_gemini()
-        
-        if not self._gemini_client:
-            logger.error("🔍 VOICE OPTIMIZATION: No Gemini client available!")
+        """Make common agent results conversational without a fragile model call."""
+        if not text or not text.strip():
             return text
-        
-        try:
-            optimization_prompt = f"""
-    Convert this text into natural, conversational speech for text-to-speech output:
 
-    Original text: {text}
+        # The email agent returns a stable, human-readable list. Convert it to
+        # the style used in the original demo and avoid exposing internal
+        # formatting or depending on a model that may not be enabled in every
+        # Google Cloud region.
+        email_rows = re.findall(
+            r"From:\s*(.*?)\s*\|\s*Subject:\s*(.*?)(?=\n|$)",
+            text,
+            flags=re.IGNORECASE,
+        )
+        if email_rows:
+            items = "; ".join(f"{sender} about {subject}" for sender, subject in email_rows)
+            closing = ""
+            if "Just let me know" in text:
+                closing = " Just let me know which one you’d like to read."
+            return f"Here are your {len(email_rows)} most recent emails: {items}.{closing}"
 
-    Rules:
-    1. Remove asterisks (*), formatting symbols, and technical punctuation
-    2. Convert "From: email@domain.com" to "from [name]" 
-    3. Convert timestamps to natural language (e.g., "today at 2 PM")
-    4. Make email lists conversational: "You have 3 emails: one from John about..."
-    5. Remove technical IDs and replace with natural references
-    6. Keep the same information but make it sound natural when spoken
-    7. Use casual, friendly tone
-    8. If it's a list, introduce it naturally: "Here are your emails:" or "Your schedule shows:"
-
-    Respond with ONLY the optimized text, no explanations.
-    """
-            
-            # Use new Gen AI SDK API
-            response = self._gemini_client.models.generate_content(
-                model='gemini-2.0-flash',
-                contents=optimization_prompt
-            )
-            
-            logger.info(f"🔍 VOICE OPTIMIZATION: Gemini response received")
-            
-            if response and response.text:
-                optimized_text = response.text.strip()
-                logger.info(f"🔍 VOICE OPTIMIZATION: Success - {len(text)} -> {len(optimized_text)} chars")
-                return optimized_text
-            else:
-                logger.warning("🔍 VOICE OPTIMIZATION: Empty response from Gemini")
-                return text
-            
-        except Exception as e:
-            logger.error(f"🔍 VOICE OPTIMIZATION: Failed - {e}")
-            return text
+        return re.sub(r"[*_`]+", "", text).strip()
         
 
     def _extract_text_from_event(self, event) -> str:
         """Extract clean text from various event formats."""
         try:
-            # Handle string events
-            if isinstance(event, str):
-                return event
-            
-            # Handle dict events
-            if isinstance(event, dict):
-                # NEW: Handle nested content structure
-                if 'content' in event and isinstance(event['content'], dict):
-                    content = event['content']
-                    if 'parts' in content and isinstance(content['parts'], list):
-                        text_parts = []
-                        for part in content['parts']:
-                            if isinstance(part, dict) and 'text' in part:
-                                text_parts.append(str(part['text']))
-                        if text_parts:
-                            return " ".join(text_parts).strip()
-                
-                # Check for direct 'content' field
-                if 'content' in event:
-                    return str(event['content'])
-                
-                # Check for 'text' field  
-                if 'text' in event:
-                    return str(event['text'])
-                
-                # Check for direct 'parts' structure
-                if 'parts' in event:
-                    text_parts = []
-                    for part in event['parts']:
-                        if isinstance(part, dict) and 'text' in part:
-                            text_parts.append(str(part['text']))
-                    if text_parts:
-                        return " ".join(text_parts).strip()
-            
-            # Handle objects with attributes
-            if hasattr(event, 'content'):
-                content = event.content
-                # If content has parts
-                if hasattr(content, 'parts'):
-                    text_parts = []
-                    for part in content.parts:
-                        if hasattr(part, 'text'):
-                            text_parts.append(str(part.text))
-                    if text_parts:
-                        return " ".join(text_parts).strip()
-                else:
-                    return str(content)
-            
-            # Handle objects with text attribute
-            if hasattr(event, 'text'):
-                return str(event.text)
-            
-            # Handle objects with parts attribute
-            if hasattr(event, 'parts'):
-                text_parts = []
-                for part in event.parts:
-                    if hasattr(part, 'text'):
-                        text_parts.append(str(part.text))
-                if text_parts:
-                    return " ".join(text_parts).strip()
-            
-            return ""
+            fragments: list[str] = []
+
+            def collect(value: Any, key: str = "") -> None:
+                """Collect user-facing text while ignoring tool-call metadata."""
+                if value is None:
+                    return
+                if isinstance(value, str):
+                    if value.strip() and key in {"", "text", "result", "content"}:
+                        fragments.append(value.strip())
+                    return
+                if isinstance(value, (int, float, bool)):
+                    return
+                if isinstance(value, dict):
+                    # Function calls contain implementation details and must
+                    # never be shown to the user.
+                    if "function_call" in value:
+                        return
+                    if "function_response" in value:
+                        collect(value["function_response"], "function_response")
+                        return
+                    if "response" in value and isinstance(value["response"], dict):
+                        collect(value["response"].get("result"), "result")
+                    for child_key, child_value in value.items():
+                        if child_key not in {"function_call", "function_response", "response"}:
+                            collect(child_value, child_key)
+                    return
+                if isinstance(value, (list, tuple)):
+                    for child in value:
+                        collect(child, key)
+                    return
+
+                # ADK/Vertex objects expose the same structure as attributes.
+                for attr in ("text", "content", "parts", "function_response"):
+                    if hasattr(value, attr):
+                        collect(getattr(value, attr), attr)
+
+            collect(event)
+
+            # Preserve ordering while removing repeated event fragments.
+            unique_fragments = list(dict.fromkeys(fragments))
+            return " ".join(unique_fragments).strip()
             
         except Exception as e:
             logger.warning(f"Failed to extract text from event: {e}")
@@ -350,4 +303,4 @@ class VertexAgentClient:
 
 
 # Global agent client instance
-agent_client = VertexAgentClient() 
+agent_client = VertexAgentClient()
