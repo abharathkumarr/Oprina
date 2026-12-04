@@ -63,7 +63,7 @@ FastAPI-based service that handles REST endpoints, user authentication, avatar s
 React/TypeScript application providing a responsive web interface with real-time avatar streaming, voice controls, chat interface, user settings, and dashboard functionality. 📖 [See Frontend README](./frontend/README.md)
 
 ### Oprina Agent
-AI-powered agent system built on Google's Agent Development Kit (ADK) featuring multimodal Gemini 2.0 Flash model, specialized email and calendar sub-agents, voice-optimized conversation flows, and comprehensive tool integration for Gmail and Google Calendar operations.📖 [See Oprina README](./oprina/README.md)
+AI-powered agent system built on Google's Agent Development Kit (ADK) featuring multimodal Gemini 2.5 Flash model, specialized email and calendar sub-agents, voice-optimized conversation flows, and comprehensive tool integration for Gmail and Google Calendar operations.📖 [See Oprina README](./oprina/README.md)
 
 ### Vertex Deployment
 Google Cloud Vertex AI deployment infrastructure for scalable agent hosting, session management, and production-ready AI model serving with enterprise-grade security and performance. 📖 [See Vertex Deployment README](./vertex-deployment/README.md)

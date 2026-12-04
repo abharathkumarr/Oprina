@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File,
 
 from app.api.dependencies import get_current_user, get_voice_service, get_current_user_supabase, get_current_user_supabase_optional
 from app.core.services.voice_service import VoiceService
-from app.api.models.requests.voice import SynthesisRequest
+from app.api.models.requests.voice import SynthesisRequest, TextMessageRequest
 from app.api.models.responses.voice import (
     VoiceMessageResponse,
     TranscriptionResponse,
@@ -102,6 +102,56 @@ async def process_voice_message(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Voice message processing failed"
+        )
+
+
+@router.post("/text-message", response_model=VoiceMessageResponse)
+async def process_text_message(
+    request: TextMessageRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user_supabase),
+    voice_service: VoiceService = Depends(get_voice_service)
+):
+    """
+    Process a typed text message interaction (fallback to voice input).
+
+    Same pipeline as /message but skips speech-to-text, since the input
+    is already text. Useful for precise content (emails, URLs, names)
+    that speech recognition often mis-hears.
+    """
+    try:
+        result = await voice_service.process_text_message(
+            user_id=current_user["id"],
+            session_id=request.session_id,
+            text=request.text,
+            include_audio_response=request.include_audio_response
+        )
+
+        if not result["success"]:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Text processing failed: {result.get('error', 'Unknown error')}"
+            )
+
+        return VoiceMessageResponse(
+            success=True,
+            transcription=result["transcription"],
+            chat_response=result["chat_response"],
+            audio_response=result.get("audio_response"),
+            processing_time=result.get("processing_time", {})
+        )
+
+    except HTTPException:
+        raise
+    except ValidationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+    except Exception as e:
+        logger.error(f"Text message processing failed: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Text message processing failed"
         )
 
 

@@ -254,6 +254,18 @@ def get_gmail_service(tool_context=None, user_id: str = None):
         return None
 
 
+def evict_gmail_service(user_id: str) -> None:
+    """Drop a cached Gmail service so the next call rebuilds a fresh connection.
+
+    The cached service wraps an httplib2 connection that can go stale (e.g. if
+    the hosting environment idles/suspends between agent invocations). Once
+    that happens, every subsequent call reusing the cached service fails with
+    the same low-level socket error (e.g. BrokenPipeError). Call this before
+    retrying a failed Gmail API call.
+    """
+    _user_services.pop(f"gmail_{user_id}", None)
+
+
 def get_calendar_service(tool_context=None, user_id: str = None):
     """Get Calendar service for a specific user."""
     

@@ -2,6 +2,11 @@
 Vertex AI Agent client for communicating with deployed Oprina agent.
 """
 
+import os
+
+# Must be set before vertexai/grpc create any channel. See note in app/main.py.
+os.environ.setdefault("GRPC_DNS_RESOLVER", "native")
+
 import asyncio
 import re
 from typing import Optional, Dict, Any, AsyncGenerator

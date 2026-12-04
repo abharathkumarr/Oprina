@@ -161,4 +161,14 @@ def get_settings() -> Settings:
             print(f"🔧 Loading config from: {env_file}")
         else:
             print(f"🔧 Loading config from: environment variables (production)")
+
+        # Google Cloud auth libraries (google-auth, vertexai, speech/tts clients)
+        # read GOOGLE_APPLICATION_CREDENTIALS directly from the OS process
+        # environment, not from this Settings object. Propagate it explicitly
+        # so Application Default Credentials can be located.
+        if _settings.GOOGLE_APPLICATION_CREDENTIALS:
+            os.environ.setdefault(
+                "GOOGLE_APPLICATION_CREDENTIALS",
+                _settings.GOOGLE_APPLICATION_CREDENTIALS,
+            )
     return _settings

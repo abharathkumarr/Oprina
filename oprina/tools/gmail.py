@@ -24,7 +24,7 @@ from oprina.services.logging.logger import setup_logger
 from google import genai
 
 # Import simplified auth utils
-from oprina.tools.auth_utils import get_gmail_service
+from oprina.tools.auth_utils import get_gmail_service, evict_gmail_service, extract_user_id_from_context
 
 # Import ADK utility functions
 from oprina.common.utils import (
@@ -104,11 +104,31 @@ def gmail_list_messages(query: str = "", max_results: int = 10, tool_context=Non
             return "Gmail not set up. Please run: python setup_gmail.py"
         
         # List messages
-        result = service.users().messages().list(
-            userId='me', 
-            q=query, 
-            maxResults=max_results
-        ).execute()
+        try:
+            result = service.users().messages().list(
+                userId='me', 
+                q=query, 
+                maxResults=max_results
+            ).execute()
+        except (BrokenPipeError, ConnectionError, OSError) as conn_err:
+            # The cached service's underlying connection can go stale (e.g. the
+            # hosting environment idled between agent invocations). Evict it and
+            # retry once with a freshly built connection before giving up.
+            logger.warning(
+                f"gmail_list_messages: connection error on first attempt ({conn_err}); "
+                "rebuilding Gmail service and retrying once"
+            )
+            user_id = extract_user_id_from_context(tool_context)
+            if user_id:
+                evict_gmail_service(user_id)
+            service = get_gmail_service(tool_context)
+            if not service:
+                raise
+            result = service.users().messages().list(
+                userId='me', 
+                q=query, 
+                maxResults=max_results
+            ).execute()
         
         messages = result.get('messages', [])
         
@@ -129,11 +149,28 @@ def gmail_list_messages(query: str = "", max_results: int = 10, tool_context=Non
         message_summaries = []
         for msg in messages[:max_results]:
             try:
-                msg_data = service.users().messages().get(
-                    userId='me', 
-                    id=msg['id'], 
-                    format='metadata'
-                ).execute()
+                try:
+                    msg_data = service.users().messages().get(
+                        userId='me', 
+                        id=msg['id'], 
+                        format='metadata'
+                    ).execute()
+                except (BrokenPipeError, ConnectionError, OSError) as conn_err:
+                    logger.warning(
+                        f"gmail_list_messages: connection error fetching message {msg['id']} "
+                        f"({conn_err}); rebuilding Gmail service and retrying once"
+                    )
+                    user_id = extract_user_id_from_context(tool_context)
+                    if user_id:
+                        evict_gmail_service(user_id)
+                    service = get_gmail_service(tool_context)
+                    if not service:
+                        raise
+                    msg_data = service.users().messages().get(
+                        userId='me', 
+                        id=msg['id'], 
+                        format='metadata'
+                    ).execute()
                 
                 headers = {h['name']: h['value'] for h in msg_data.get('payload', {}).get('headers', [])}
                 
@@ -613,10 +650,29 @@ Please let me know how you'd like to proceed."""
         raw_message = base64.urlsafe_b64encode(message.as_bytes()).decode()
         
         # Send message
-        sent_message = service.users().messages().send(
-            userId='me',
-            body={'raw': raw_message}
-        ).execute()
+        try:
+            sent_message = service.users().messages().send(
+                userId='me',
+                body={'raw': raw_message}
+            ).execute()
+        except (BrokenPipeError, ConnectionError, OSError) as conn_err:
+            # The cached service's underlying connection can go stale (e.g. the
+            # hosting environment idled between agent invocations). Evict it and
+            # retry once with a freshly built connection before giving up.
+            logger.warning(
+                f"gmail_send_message: connection error on first attempt ({conn_err}); "
+                "rebuilding Gmail service and retrying once"
+            )
+            user_id = extract_user_id_from_context(tool_context)
+            if user_id:
+                evict_gmail_service(user_id)
+            service = get_gmail_service(tool_context)
+            if not service:
+                raise
+            sent_message = service.users().messages().send(
+                userId='me',
+                body={'raw': raw_message}
+            ).execute()
         
         # Update session state after successful send
         tool_context.state[EMAIL_LAST_SENT] = datetime.utcnow().isoformat()

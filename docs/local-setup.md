@@ -16,7 +16,7 @@ Complete guide to setting up Oprina locally for development and testing with Goo
 
 🔴 **Virtual Environment Required**: Keep your virtual environment active for ALL commands in this guide. Many operations will fail silently if the environment is not activated.
 
-🔴 **Command Execution**: All commands should be run from the project root directory (`oprina_avafg/`) unless specifically noted otherwise.
+🔴 **Command Execution**: All commands should be run from the project root directory (`Oprina/`) unless specifically noted otherwise.
 
 ---
 
@@ -361,8 +361,10 @@ backend/migrations/
 ├── 02_users_table.sql
 ├── 03_sessions_table.sql
 ├── 04_messages_table.sql
+├── 05_oauth_columns.sql
 ├── 06_avatar_qouta_table.sql
-└── 07_avatar_sessions_table.sql
+├── 07_avatar_sessions_table.sql
+└── 08_row_level_security.sql
 
 supabase/migrations/
 └── 20240101_create_contact_tables.sql
@@ -381,9 +383,15 @@ supabase/migrations/
 2. `02_users_table.sql` - User accounts and profiles table
 3. `03_sessions_table.sql` - Chat sessions table
 4. `04_messages_table.sql` - Messages and conversation history
-5. `06_avatar_qouta_table.sql` - Avatar usage quota tracking
-6. `07_avatar_sessions_table.sql` - Avatar streaming sessions
-7. `20240101_create_contact_tables.sql` - Contact form system tables
+5. `05_oauth_columns.sql` - Adds encrypted Gmail/Calendar OAuth token columns
+6. `06_avatar_qouta_table.sql` - Avatar usage quota tracking
+7. `07_avatar_sessions_table.sql` - Avatar streaming sessions
+8. `08_row_level_security.sql` - Row-Level Security policies (defense-in-depth; see `backend/README.md`)
+9. `20240101_create_contact_tables.sql` - Contact form system tables
+
+**Shortcut:** all 8 `backend/migrations/*.sql` files (in order) are concatenated into
+`backend/migrations/_combined_local_run_once.sql` - you can paste that single file into
+the SQL Editor instead of running 8 separate queries.
 
 **Quick Access:**
 ```bash
@@ -396,10 +404,21 @@ cat backend/migrations/01_extensions.sql
 cat backend/migrations/02_users_table.sql
 cat backend/migrations/03_sessions_table.sql
 cat backend/migrations/04_messages_table.sql
+cat backend/migrations/05_oauth_columns.sql
 cat backend/migrations/06_avatar_qouta_table.sql
 cat backend/migrations/07_avatar_sessions_table.sql
+cat backend/migrations/08_row_level_security.sql
 cat supabase/migrations/20240101_create_contact_tables.sql
 ```
+
+**⚠️ Supabase API key gotcha (discovered during live testing):** if your Supabase
+project was created recently, the dashboard may default to showing the newer
+`sb_publishable_...` / `sb_secret_...` keys. The `supabase-py` client's Auth Admin
+operations (user creation/lookup, used by `backend/app/api/endpoints/auth.py`) reject
+those newer keys with a 403 as of this writing. Use the **legacy JWT-style keys**
+instead (Settings → API → "Legacy API keys" / JWT keys, the long
+`eyJhbGciOi...` strings for `anon` and `service_role`) for `SUPABASE_ANON_KEY` /
+`SUPABASE_KEY` and `SUPABASE_SERVICE_KEY` in both `backend/.env` and `frontend/.env`.
 
 ### 8.4 Configure Database Access
 

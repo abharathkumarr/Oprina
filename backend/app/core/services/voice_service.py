@@ -194,6 +194,108 @@ class VoiceService:
                 "stage": "processing"
             }
     
+    async def process_text_message(
+        self,
+        user_id: str,
+        session_id: str,
+        text: str,
+        include_audio_response: bool = True
+    ) -> Dict[str, Any]:
+        """
+        Process a typed text interaction: text -> agent response -> audio output.
+
+        Mirrors process_voice_message but skips the speech-to-text step, since
+        the input is already text. Useful as a fallback input method for
+        precise content (email addresses, URLs, etc.) that speech recognition
+        struggles with.
+        """
+        try:
+            logger.info(f"Processing text message for user {user_id}, session {session_id}")
+
+            user_text = text.strip()
+            if not user_text:
+                return {
+                    "success": False,
+                    "error": "No text provided",
+                    "stage": "validation"
+                }
+
+            try:
+                agent_response = await self.agent_service.send_message(
+                    user_id=user_id,
+                    session_id=session_id,
+                    message=user_text
+                )
+
+                if not agent_response.get("response"):
+                    return {
+                        "success": False,
+                        "error": "Agent processing failed",
+                        "stage": "agent_processing",
+                        "transcription": {"text": user_text, "confidence": 1.0}
+                    }
+
+                agent_text = agent_response["response"]
+
+                try:
+                    if agent_response.get("user_message", {}).get("message_index") == 1:
+                        await self.session_repository.auto_generate_title_from_message(
+                            session_id,
+                            user_text
+                        )
+                        logger.info(f"Auto-generated title for text session {session_id} from first message")
+                except Exception as title_error:
+                    logger.warning(f"Failed to auto-generate title for text session {session_id}: {title_error}")
+
+            except Exception as agent_error:
+                logger.error(f"Agent service failed: {agent_error}")
+                return {
+                    "success": False,
+                    "error": f"Agent processing failed: {str(agent_error)}",
+                    "stage": "agent_processing",
+                    "transcription": {"text": user_text, "confidence": 1.0}
+                }
+
+            audio_response = None
+            if include_audio_response and agent_text.strip():
+                synthesis_result = await self.tts_service.synthesize_speech(text=agent_text)
+                if synthesis_result["success"]:
+                    audio_response = {
+                        "audio_content": synthesis_result["audio_content"],
+                        "audio_format": synthesis_result["audio_format"],
+                        "audio_size": synthesis_result["audio_size"]
+                    }
+                else:
+                    logger.warning(f"TTS synthesis failed: {synthesis_result.get('error')}")
+
+            result = {
+                "success": True,
+                "transcription": {
+                    "text": user_text,
+                    "confidence": 1.0,
+                    "service": "text_input"
+                },
+                "chat_response": {
+                    "text": agent_text,
+                    "message_id": agent_response.get("assistant_message", {}).get("id"),
+                    "session_id": session_id
+                }
+            }
+
+            if audio_response:
+                result["audio_response"] = audio_response
+
+            logger.info(f"Text message processed successfully for user {user_id}")
+            return result
+
+        except Exception as e:
+            logger.error(f"Text message processing failed: {str(e)}")
+            return {
+                "success": False,
+                "error": str(e),
+                "stage": "processing"
+            }
+
     async def transcribe_audio_only(
         self,
         audio_data: bytes,

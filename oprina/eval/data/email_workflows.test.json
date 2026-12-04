@@ -38,7 +38,7 @@
             ],
             "intermediate_responses": []
           },
-          "creation_timestamp": 1747946425.614513
+          "creation_timestamp": 1780329600.614513
         }
       ],
       "session_input": {
@@ -46,7 +46,7 @@
         "user_id": "test_user",
         "state": {}
       },
-      "creation_timestamp": 1747946425.61458
+      "creation_timestamp": 1780329600.61458
     },
     {
       "eval_id": "email-list-recent",
@@ -82,7 +82,7 @@
             ],
             "intermediate_responses": []
           },
-          "creation_timestamp": 1747946425.614513
+          "creation_timestamp": 1780329600.614513
         }
       ],
       "session_input": {
@@ -90,7 +90,7 @@
         "user_id": "test_user", 
         "state": {}
       },
-      "creation_timestamp": 1747946425.61458
+      "creation_timestamp": 1780329600.61458
     },
     {
       "eval_id": "email-search-recent",
@@ -126,7 +126,7 @@
             ],
             "intermediate_responses": []
           },
-          "creation_timestamp": 1747946425.614513
+          "creation_timestamp": 1780329600.614513
         }
       ],
       "session_input": {
@@ -134,7 +134,7 @@
         "user_id": "test_user",
         "state": {}
       },
-      "creation_timestamp": 1747946425.61458
+      "creation_timestamp": 1780329600.61458
     },
     {
       "eval_id": "email-profile-check",
@@ -167,7 +167,7 @@
             ],
             "intermediate_responses": []
           },
-          "creation_timestamp": 1747946425.614513
+          "creation_timestamp": 1780329600.614513
         }
       ],
       "session_input": {
@@ -175,8 +175,181 @@
         "user_id": "test_user",
         "state": {}
       },
-      "creation_timestamp": 1747946425.61458
+      "creation_timestamp": 1780329600.61458
+    },
+    {
+      "eval_id": "email-reply-basic",
+      "conversation": [
+        {
+          "invocation_id": "email-reply-1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Reply to message msg_123 saying 'Thanks for the update, I will review it today.'"
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "✅ Reply sent!\n\nI've replied to the message with: \"Thanks for the update, I will review it today.\""
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": null,
+                "args": {
+                  "message_id": "msg_123",
+                  "reply_body": "Thanks for the update, I will review it today."
+                },
+                "name": "gmail_reply_to_message"
+              }
+            ],
+            "intermediate_responses": []
+          },
+          "creation_timestamp": 1784836000.0
+        }
+      ],
+      "session_input": {
+        "app_name": "oprina",
+        "user_id": "test_user",
+        "state": {}
+      },
+      "creation_timestamp": 1784836000.0
+    },
+    {
+      "eval_id": "email-markread-basic",
+      "conversation": [
+        {
+          "invocation_id": "email-markread-1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Mark message msg_456 as read"
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "✅ Marked as read."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": null,
+                "args": {
+                  "message_id": "msg_456"
+                },
+                "name": "gmail_mark_as_read"
+              }
+            ],
+            "intermediate_responses": []
+          },
+          "creation_timestamp": 1784836000.0
+        }
+      ],
+      "session_input": {
+        "app_name": "oprina",
+        "user_id": "test_user",
+        "state": {}
+      },
+      "creation_timestamp": 1784836000.0
+    },
+    {
+      "eval_id": "email-delete-basic",
+      "conversation": [
+        {
+          "invocation_id": "email-delete-1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Delete the message with id msg_789"
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "🗑️ Message deleted."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": null,
+                "args": {
+                  "message_id": "msg_789"
+                },
+                "name": "gmail_delete_message"
+              }
+            ],
+            "intermediate_responses": []
+          },
+          "creation_timestamp": 1784836000.0
+        }
+      ],
+      "session_input": {
+        "app_name": "oprina",
+        "user_id": "test_user",
+        "state": {}
+      },
+      "creation_timestamp": 1784836000.0
+    },
+    {
+      "eval_id": "email-star-basic",
+      "conversation": [
+        {
+          "invocation_id": "email-star-1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Star the email msg_321"
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "⭐ Message starred."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": null,
+                "args": {
+                  "message_id": "msg_321"
+                },
+                "name": "gmail_star_message"
+              }
+            ],
+            "intermediate_responses": []
+          },
+          "creation_timestamp": 1784836000.0
+        }
+      ],
+      "session_input": {
+        "app_name": "oprina",
+        "user_id": "test_user",
+        "state": {}
+      },
+      "creation_timestamp": 1784836000.0
     }
   ],
-  "creation_timestamp": 1747946425.614588
-} 
+  "creation_timestamp": 1780329600.614588
+}

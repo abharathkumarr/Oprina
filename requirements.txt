@@ -35,9 +35,28 @@ google-cloud-texttospeech
 google-auth
 google-auth-oauthlib
 
-# Logging & Scheduling (MISSING!)
-structlog
-schedule 
+# Agent framework and Gemini SDK - required by oprina/agent.py (google.adk)
+# and oprina/tools/gmail.py (google.genai). Previously missing from this
+# file; added for reproducibility (see docs/local-setup.md and
+# docs/Workbook2_Draft_Sections.md, Chapter 7).
+google-adk
+google-genai
+
+# Gmail and Calendar API clients - required by oprina/tools/auth_utils.py
+google-api-python-client
+
+# Required by vertex-deployment/deploy.py (agent_engines packaging) and by
+# google-adk's evaluation/session internals. Discovered missing when a fresh
+# `python -m vertex-deployment.deploy --create` failed with
+# ModuleNotFoundError: No module named 'cloudpickle' - previously only present
+# because it happened to already be installed in a pre-existing environment,
+# not because it was declared here.
+cloudpickle
+absl-py
+
+# Required to run oprina/eval/test_eval.py (google.adk.evaluation.AgentEvaluator)
+pytest
+pytest-asyncio
 
 # HTTP Clients
 httpx

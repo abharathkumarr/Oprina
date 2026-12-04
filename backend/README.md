@@ -23,11 +23,15 @@ FastAPI-based backend API for the Oprina conversational AI platform with user au
 - **`supabase_auth.py`** - JWT token validation and user extraction
 - **`dependencies.py`** - Authentication dependencies for API endpoints
 - **`user_repository.py`** - User data operations with Supabase integration
-- **Supabase RLS** - Row Level Security policies for data isolation
+- **Supabase RLS** - Row Level Security policies for data isolation (`migrations/08_row_level_security.sql`)
+
+**Data Isolation - Two Layers:**
+1. **Application layer (primary):** All backend requests use `SUPABASE_SERVICE_KEY` (see `connection.py`), which bypasses RLS. Isolation here is enforced by explicit `WHERE user_id = ...` filters in each repository (`session_repository.py`, `message_repository.py`, etc.), scoped to the authenticated user from `get_current_user_supabase()`.
+2. **Database layer (defense-in-depth):** RLS policies on `users`, `sessions`, `messages`, `user_avatar_quotas`, and `avatar_sessions` key off `auth.uid()`, which matches these tables' `id`/`user_id` columns because backend user IDs are set directly from the Supabase Auth UUID (`dependencies.py`: `"id": user_profile["id"]`). These policies protect against any future direct/anon-key access (e.g. Supabase's auto-generated REST API) - they do not affect the service-role backend traffic described above.
 
 **Database Access:**
-- **Service Role Key** - Backend admin operations (bypasses RLS)
-- **Anonymous Key** - Frontend operations (enforces RLS)
+- **Service Role Key** - Backend admin operations (bypasses RLS by design)
+- **Anonymous Key** - Frontend Supabase Auth only (login/signup); app data tables are accessed exclusively through the backend
 - **JWT Validation** - Token verification for authenticated requests
 
 ### Key Features
@@ -245,6 +249,9 @@ Execute the migration files in order by copying and pasting each file's content:
 
 7. **Avatar Sessions Table** (`migrations/07_avatar_sessions_table.sql`)
    - Creates avatar streaming sessions table
+
+8. **Row Level Security** (`migrations/08_row_level_security.sql`)
+   - Enables RLS and adds `auth.uid()`-scoped policies on all user-data tables as a database-level defense-in-depth layer (see "Data Isolation - Two Layers" above)
 
 **Quick Access:**
 ```bash

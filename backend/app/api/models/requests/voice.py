@@ -47,6 +47,44 @@ class VoiceMessageRequest(BaseModel):
         }
 
 
+class TextMessageRequest(BaseModel):
+    """Request model for processing typed text messages (fallback to voice input)."""
+
+    session_id: str = Field(
+        ...,
+        description="Chat session identifier",
+        min_length=1,
+        max_length=100
+    )
+
+    text: str = Field(
+        ...,
+        description="Typed message text",
+        min_length=1,
+        max_length=5000
+    )
+
+    include_audio_response: bool = Field(
+        default=True,
+        description="Whether to generate audio response"
+    )
+
+    @validator('text')
+    def validate_text(cls, v):
+        if not v.strip():
+            raise ValueError("Text cannot be empty")
+        return v
+
+    class Config:
+        schema_extra = {
+            "example": {
+                "session_id": "session-123",
+                "text": "Send an email to john@example.com",
+                "include_audio_response": True
+            }
+        }
+
+
 class TranscriptionRequest(BaseModel):
     """Simplified request model for audio transcription."""
     
