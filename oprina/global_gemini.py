@@ -8,10 +8,14 @@ from google.genai import Client, types
 
 
 class GlobalGemini(Gemini):
-    """Use Gemini through the global Vertex endpoint from Agent Engine."""
+    """Use Vertex globally or the Gemini API free tier when configured."""
 
     @cached_property
     def api_client(self) -> Client:
+        api_key = os.getenv("GOOGLE_API_KEY")
+        if api_key:
+            return Client(api_key=api_key)
+
         return Client(
             vertexai=True,
             project=os.environ["GOOGLE_CLOUD_PROJECT"],

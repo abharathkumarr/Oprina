@@ -6,6 +6,7 @@
 import os
 
 os.environ["GOOGLE_CLOUD_LOCATION"] = "global"
+MODEL_NAME = os.getenv("OPRINA_GEMINI_MODEL", "gemini-3.5-flash")
 
 from google.adk.agents import Agent
 from oprina import prompt
@@ -15,7 +16,7 @@ from oprina.sub_agents.calendar.agent import calendar_agent
 
 
 root_agent = Agent(
-    model=GlobalGemini(model="gemini-3.5-flash"),
+    model=GlobalGemini(model=MODEL_NAME),
     name="oprina",
     description="Multimodal voice-enabled Gmail and Calendar assistant",
     instruction=prompt.ROOT_AGENT_INSTR,

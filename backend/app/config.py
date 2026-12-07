@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     
     # Vertex AI Agent settings
     VERTEX_AI_AGENT_ID: str = ""
+    USE_LOCAL_AGENT: bool = False
+    GOOGLE_API_KEY: str = ""
     
     # Google Cloud settings
     GOOGLE_CLOUD_PROJECT: str = ""
