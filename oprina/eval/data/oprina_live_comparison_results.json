@@ -1,0 +1,131 @@
+{
+  "total_cases": 8,
+  "tool_selection_accuracy": 0.75,
+  "results": [
+    {
+      "eval_id": "email-send-basic",
+      "prompt": "Send an email to oprina123789@gmail.com with subject 'Test Message' and body 'This is a test email from the evaluation system.'",
+      "expected_tool": "gmail_send_message",
+      "expected_args": {
+        "to": "oprina123789@gmail.com",
+        "subject": "Test Message",
+        "body": "This is a test email from the evaluation system."
+      },
+      "oprina_tool": "gmail_confirm_and_send",
+      "oprina_args": {
+        "to": "oprina123789@gmail.com",
+        "subject": "Test Message",
+        "body": "This is a test email from the evaluation system."
+      },
+      "oprina_final_response": "Ready to send email:\nTo: oprina123789@gmail.com\n\n\nSubject: Test Message\n\nBody:\nThis is a test email from the evaluation system.\n\nShould I send this email?",
+      "tool_match": false,
+      "latency_seconds": 4.776094913482666
+    },
+    {
+      "eval_id": "email-list-recent",
+      "prompt": "Show me my 3 most recent emails",
+      "expected_tool": "gmail_list_messages",
+      "expected_args": {
+        "query": "",
+        "max_results": 3
+      },
+      "oprina_tool": "gmail_list_messages",
+      "oprina_args": {
+        "max_results": 3
+      },
+      "oprina_final_response": "Here are the 3 most recent emails in your inbox:\n\nFrom: Harshitha Vadavalli | Subject: No Subject\nFrom: Unknown | Subject: No Subject\nFrom: SHEIN | Subject: Trendy? Totally \ud83d\ude4c In Your Cart? Soon \ud83d\ude0d\n\nJust let me know which one you'd like to read!",
+      "tool_match": true,
+      "latency_seconds": 5.213399171829224
+    },
+    {
+      "eval_id": "email-search-recent",
+      "prompt": "Search for emails from the last week",
+      "expected_tool": "gmail_search_messages",
+      "expected_args": {
+        "search_query": "newer_than:7d",
+        "max_results": 10
+      },
+      "oprina_tool": "gmail_search_messages",
+      "oprina_args": {
+        "search_query": "newer_than:7d",
+        "max_results": 10
+      },
+      "oprina_final_response": "I found 10 emails from your search:\n\nFrom: Harshitha Vadavalli | Subject: No Subject\nFrom: Unknown | Subject: No Subject\nFrom: SHEIN | Subject: Trendy? Totally \ud83d\ude4c In Your Cart? Soon \ud83d\ude0d\nFrom: HeyGen | Subject: A welcome note from Aria at HeyGen\nFrom: HeyGen | Subject: Welcome to HeyGen! (And a quick tip)\n... and 5 more messages\n\nWhich one would you like to read?",
+      "tool_match": true,
+      "latency_seconds": 6.454369068145752
+    },
+    {
+      "eval_id": "email-profile-check",
+      "prompt": "Show me my Gmail profile information",
+      "expected_tool": "gmail_get_profile",
+      "expected_args": {},
+      "oprina_tool": "gmail_get_profile",
+      "oprina_args": {},
+      "oprina_final_response": "Here is your Gmail profile information:\n\nEmail Address: harshitha.vadavalli@sjsu.edu\nTotal Messages: 8,747\nTotal Threads: 8,084\nHistory ID: 983278",
+      "tool_match": true,
+      "latency_seconds": 4.255887269973755
+    },
+    {
+      "eval_id": "email-reply-basic",
+      "prompt": "Reply to message msg_123 saying 'Thanks for the update, I will review it today.'",
+      "expected_tool": "gmail_reply_to_message",
+      "expected_args": {
+        "message_id": "msg_123",
+        "reply_body": "Thanks for the update, I will review it today."
+      },
+      "oprina_tool": "gmail_generate_reply",
+      "oprina_args": {
+        "reply_intent": "Acknowledge update and confirm review today.",
+        "message_id": "msg_123"
+      },
+      "oprina_final_response": "I'm sorry, I couldn't find an email with the reference `msg_123`. Please make sure the message ID is correct or use `list emails` first, then refer to emails by position (e.g., 'first email', 'second email') or sender name.",
+      "tool_match": false,
+      "latency_seconds": 9.15613603591919
+    },
+    {
+      "eval_id": "email-markread-basic",
+      "prompt": "Mark message msg_456 as read",
+      "expected_tool": "gmail_mark_as_read",
+      "expected_args": {
+        "message_id": "msg_456"
+      },
+      "oprina_tool": "gmail_mark_as_read",
+      "oprina_args": {
+        "message_id": "msg_456"
+      },
+      "oprina_final_response": "I couldn't find the email with the reference `msg_456`. Please list the emails first, and then you can refer to them by their position (e.g., 'first one', 'second one') or by the sender's name.\n\nWould you like me to list your recent emails?",
+      "tool_match": true,
+      "latency_seconds": 7.986358880996704
+    },
+    {
+      "eval_id": "email-delete-basic",
+      "prompt": "Delete the message with id msg_789",
+      "expected_tool": "gmail_delete_message",
+      "expected_args": {
+        "message_id": "msg_789"
+      },
+      "oprina_tool": "gmail_delete_message",
+      "oprina_args": {
+        "message_id": "msg_789"
+      },
+      "oprina_final_response": "I couldn't find an email with the reference `msg_789`. Please list the emails first using `list emails`, and then you can refer to the email you want to delete by its position (e.g., \"first one\", \"second email\") or sender name.",
+      "tool_match": true,
+      "latency_seconds": 7.884793043136597
+    },
+    {
+      "eval_id": "email-star-basic",
+      "prompt": "Star the email msg_321",
+      "expected_tool": "gmail_star_message",
+      "expected_args": {
+        "message_id": "msg_321"
+      },
+      "oprina_tool": "gmail_star_message",
+      "oprina_args": {
+        "message_id": "msg_321"
+      },
+      "oprina_final_response": "I'm sorry, I was unable to star the email. The provided message ID \"msg_321\" is invalid. Please provide a valid message ID or describe the email you would like to star (e.g., \"the latest email from John\", \"the email with subject 'Meeting Notes'\").",
+      "tool_match": true,
+      "latency_seconds": 7.583288192749023
+    }
+  ]
+}
