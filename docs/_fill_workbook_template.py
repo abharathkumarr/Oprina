@@ -1,3 +1,22 @@
+"""
+Fills the official SJSU Workbook 2 template (TEMPLATE below) with the
+chapter content drafted in Workbook2_Draft_Sections.md, producing
+Workbook2_Template_Filled.docx.
+
+It parses the markdown file's "## Chapter N: ..." headings into sections,
+then walks the template docx and inserts each section's content under the
+matching heading, so the output keeps the template's official styles
+(fonts, numbering, margins) rather than the plain markdown formatting.
+
+NOTE: TEMPLATE below is a hardcoded local path to wherever the official
+template docx was downloaded on this machine. If you're re-running this on
+a different machine, update that path first (the file itself is not part
+of this repo, since it's SJSU's own template, not project content).
+
+Usage:
+    python3 docs/_fill_workbook_template.py
+"""
+
 from copy import deepcopy
 from pathlib import Path
 import re
