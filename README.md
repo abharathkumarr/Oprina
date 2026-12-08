@@ -92,7 +92,7 @@ Both guides include:
 
 <table>
 <tr>
-     
+
   <td align="center">
         <a href="https://github.com/abharathkumarr">
             <img src="https://github.com/abharathkumarr.png" width="100px;" alt="Bharath Kumar"/>
@@ -102,7 +102,33 @@ Both guides include:
         <br />
         <sub>Developer</sub>
     </td>
-    
+
+  <td align="center">
+        <a href="https://github.com/harshitha-se">
+            <img src="https://github.com/harshitha-se.png" width="100px;" alt="Harshitha Vadavalli"/>
+            <br />
+            <sub><b>Harshitha Vadavalli</b></sub>
+        </a>
+        <br />
+        <sub>Developer</sub>
+    </td>
+
+  <td align="center">
+        <a href="https://github.com/venkatayedupati">
+            <img src="https://github.com/venkatayedupati.png" width="100px;" alt="Venkata Siva Sai Krishna Prasad Yedupati"/>
+            <br />
+            <sub><b>Venkata Siva Sai Krishna Prasad Yedupati</b></sub>
+        </a>
+        <br />
+        <sub>Developer</sub>
+    </td>
+
+  <td align="center">
+        <sub><b>Daniel Scott</b></sub>
+        <br />
+        <sub>Developer</sub>
+    </td>
+
 </tr>
 </table>
 
