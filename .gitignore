@@ -495,3 +495,17 @@ token*.json
 # =============================================================================
 
 # Add any additional project-specific files to ignore here
+
+# Matplotlib font cache (auto-regenerated, used by docs/_make_*.py scripts)
+docs/.mplconfig/
+
+# Working/debug image folders used while building the final report and
+# poster (uncropped originals, intermediate PDF-extract checks) - not meant
+# to be committed, the final cropped images live in docs/images/ directly
+docs/images/_extract_check/
+docs/images/_originals_with_chrome/
+
+# Microsoft Office temp lock files
+~$*.docx
+~$*.pptx
+~$*.xlsx
