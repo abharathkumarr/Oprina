@@ -8,10 +8,14 @@ import os
 os.environ.setdefault("GRPC_DNS_RESOLVER", "native")
 
 import asyncio
+import os
 import re
+from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, AsyncGenerator
+from zoneinfo import ZoneInfo
 from vertexai import agent_engines
 from google import genai
+from google.genai import types as genai_types
 import structlog
 
 from app.config import get_settings
@@ -27,7 +31,10 @@ class VertexAgentClient:
         self._initialized = False
         self.settings = get_settings()
         self._agent_id = self.settings.VERTEX_AI_AGENT_ID
+        self._use_local_agent = self.settings.USE_LOCAL_AGENT and bool(self.settings.GOOGLE_API_KEY)
         self._gemini_model: Optional[Any] = None
+        self._local_runner: Optional[Any] = None
+        self._local_sessions: Optional[Any] = None
 
     def _setup_gemini(self):
         """One-time Gemini setup using new Gen AI SDK with Vertex AI."""
@@ -62,6 +69,46 @@ class VertexAgentClient:
             return
         
         try:
+            if self._use_local_agent:
+                import sys
+                from google.adk.runners import Runner
+                from google.adk.sessions import InMemorySessionService
+
+                project_root = os.path.abspath(
+                    os.path.join(os.path.dirname(__file__), "../../../../")
+                )
+                if project_root not in sys.path:
+                    sys.path.insert(0, project_root)
+                os.environ["GOOGLE_API_KEY"] = self.settings.GOOGLE_API_KEY
+                # The local ADK tools read OAuth/Supabase settings from the
+                # process environment, while the backend settings are loaded
+                # from .env by Pydantic. Mirror the required values so local
+                # Gmail and Calendar tools can load the connected tokens.
+                for env_name in (
+                    "SUPABASE_URL",
+                    "SUPABASE_SERVICE_KEY",
+                    "ENCRYPTION_KEY",
+                    "GOOGLE_CLIENT_ID",
+                    "GOOGLE_CLIENT_SECRET",
+                ):
+                    env_value = getattr(self.settings, env_name, "")
+                    if env_value:
+                        os.environ.setdefault(env_name, env_value)
+                os.environ.setdefault(
+                    "OPRINA_GEMINI_MODEL", "gemini-flash-lite-latest"
+                )
+                from oprina.agent import root_agent
+
+                self._local_sessions = InMemorySessionService()
+                self._local_runner = Runner(
+                    app_name="oprina",
+                    agent=root_agent,
+                    session_service=self._local_sessions,
+                )
+                self._initialized = True
+                logger.info("Initialized local ADK agent with Gemini API free-tier configuration")
+                return
+
             if not self._agent_id:
                 raise ValueError("Vertex AI Agent ID must be configured")
             
@@ -82,10 +129,6 @@ class VertexAgentClient:
             await self.initialize()
         
         try:
-            # Create the Vertex AI session
-            session_response = self._agent_app.create_session(user_id=user_id)
-            
-            # Set initial session state with user context
             initial_state = {
                 "user:id": user_id,
                 "user:backend_url": self.settings.BACKEND_API_URL or "http://localhost:8000",
@@ -93,7 +136,23 @@ class VertexAgentClient:
                 "gmail:connected": False,
                 "calendar:connected": False,
             }
+
+            if self._use_local_agent:
+                session = await self._local_sessions.create_session(
+                    app_name="oprina",
+                    user_id=user_id,
+                    state=initial_state,
+                )
+                return {
+                    "vertex_session_id": session.id,
+                    "user_id": user_id,
+                    "status": "active",
+                }
+
+            # Create the Vertex AI session
+            session_response = self._agent_app.create_session(user_id=user_id)
             
+            # Set initial session state with user context
             # Update the session with initial state
             # Note: This may vary based on your Vertex AI agent implementation
             # If update_session_state doesn't exist, the session may already have the user_id accessible
@@ -131,18 +190,90 @@ class VertexAgentClient:
             await self.initialize()
         
         try:
-            # Send message and get response
-            response_events = []
-            
-            for event in self._agent_app.stream_query(
+            if self._use_local_agent:
+                direct_response = self._try_local_read_request(user_id, message)
+                if direct_response is not None:
+                    return {
+                        "response": direct_response,
+                        "session_id": session_id,
+                        "user_id": user_id,
+                        "message_sent": message,
+                    }
+
+                session = await self._local_sessions.get_session(
+                    app_name="oprina",
+                    user_id=user_id,
+                    session_id=session_id,
+                )
+                if session is None:
+                    session = await self._local_sessions.create_session(
+                        app_name="oprina",
+                        user_id=user_id,
+                        session_id=session_id,
+                        state={"user:id": user_id},
+                    )
+
+                content = genai_types.Content(
+                    role="user",
+                    parts=[genai_types.Part(text=message)],
+                )
+                response_events = []
+                async for event in self._local_runner.run_async(
+                    user_id=user_id,
+                    session_id=session.id,
+                    new_message=content,
+                ):
+                    response_events.append(event)
+
+                full_response = self._process_response_events(response_events)
+                if not full_response:
+                    full_response = "I couldn’t get a response just now. Please try again."
+                return {
+                    "response": full_response,
+                    "session_id": session_id,
+                    "user_id": user_id,
+                    "message_sent": message,
+                }
+
+            # Send message and get response. Vertex can occasionally return
+            # an empty stream even though the agent is healthy; retry once so
+            # voice requests do not fail on a transient transport response.
+            response_events = list(self._agent_app.stream_query(
                 user_id=user_id,
                 session_id=session_id,
                 message=message
-            ):
-                response_events.append(event)
+            ))
+
+            if not response_events:
+                logger.warning("Agent returned an empty event stream; retrying in a fresh session")
+                await asyncio.sleep(0.5)
+                retry_session = await self.create_session(user_id)
+                response_events = list(self._agent_app.stream_query(
+                    user_id=user_id,
+                    session_id=retry_session["vertex_session_id"],
+                    message=message
+                ))
             
             # Process the response events
             full_response = self._process_response_events(response_events)
+
+            # A partial stream may contain only the handoff to a sub-agent.
+            # Retry once when no user-facing text was produced so the caller
+            # receives the completed Gmail/Calendar result instead of an
+            # empty voice response.
+            if not full_response and response_events:
+                logger.warning("Agent stream ended before a user-facing response; retrying in a fresh session")
+                await asyncio.sleep(0.5)
+                retry_session = await self.create_session(user_id)
+                retry_events = list(self._agent_app.stream_query(
+                    user_id=user_id,
+                    session_id=retry_session["vertex_session_id"],
+                    message=message
+                ))
+                full_response = self._process_response_events(retry_events)
+
+            if not full_response:
+                full_response = "I couldn’t get a response just now. Please try again."
             
             logger.info(f"Sent message to agent session {session_id}")
             
@@ -156,6 +287,120 @@ class VertexAgentClient:
         except Exception as e:
             logger.error(f"Failed to send message to agent: {e}")
             raise
+
+    def _try_local_read_request(self, user_id: str, message: str) -> Optional[str]:
+        """Answer common read-only Gmail/Calendar requests without an LLM hop.
+
+        The free Gemini tier can temporarily return 503 during demand spikes.
+        These deterministic paths keep the core demo read flow available while
+        preserving the ADK agent for general and mutating requests.
+        """
+        normalized = message.lower().strip()
+        mutation_terms = (
+            "send", "reply", "delete", "trash", "archive", "mark", "create",
+            "add", "update", "change", "cancel", "schedule", "draft",
+        )
+        if any(term in normalized for term in mutation_terms):
+            return None
+
+        email_terms = ("email", "emails", "gmail", "inbox", "mail")
+        read_terms = ("show", "list", "latest", "recent", "last", "read", "check")
+        if any(term in normalized for term in ("summarize", "summary", "summarise")):
+            # Let the email sub-agent fetch the full message and generate an
+            # AI summary instead of returning the deterministic message list.
+            return None
+        if any(term in normalized for term in email_terms) and any(
+            term in normalized for term in read_terms
+        ):
+            return self._read_recent_gmail(user_id, normalized)
+
+        calendar_terms = ("calendar", "event", "events", "schedule", "meeting")
+        if any(term in normalized for term in calendar_terms) and any(
+            term in normalized for term in ("today", "upcoming", "next", "show", "list", "what")
+        ):
+            return self._read_calendar_today(user_id)
+
+        return None
+
+    def _read_recent_gmail(self, user_id: str, normalized_message: str) -> str:
+        from oprina.tools.auth_utils import get_gmail_service
+
+        service = get_gmail_service(user_id=user_id)
+        if not service:
+            return "Gmail is not connected. Please connect Gmail and try again."
+
+        max_results = 5 if ("five" in normalized_message or "5" in normalized_message) else 10
+        result = service.users().messages().list(
+            userId="me", maxResults=max_results
+        ).execute()
+        messages = result.get("messages", [])
+        if not messages:
+            return "You have no recent emails."
+
+        rows = []
+        for message in messages[:max_results]:
+            details = service.users().messages().get(
+                userId="me",
+                id=message["id"],
+                format="metadata",
+                metadataHeaders=["From", "Subject", "Date"],
+            ).execute()
+            headers = {
+                header["name"]: header["value"]
+                for header in details.get("payload", {}).get("headers", [])
+            }
+            rows.append(
+                f"From: {headers.get('From', 'Unknown')} | "
+                f"Subject: {headers.get('Subject', 'No Subject')}"
+            )
+
+        return (
+            f"Here are your {len(rows)} most recent emails: "
+            + "; ".join(rows)
+            + "."
+        )
+
+    def _read_calendar_today(self, user_id: str) -> str:
+        from oprina.tools.auth_utils import get_calendar_service
+
+        service = get_calendar_service(user_id=user_id)
+        if not service:
+            return "Calendar is not connected. Please connect Calendar and try again."
+
+        try:
+            timezone_name = service.settings().get(
+                calendar="primary", setting="timezone"
+            ).execute().get("value", "")
+        except Exception:
+            timezone_name = ""
+
+        try:
+            user_timezone = ZoneInfo(timezone_name) if timezone_name else datetime.now().astimezone().tzinfo
+        except Exception:
+            user_timezone = datetime.now().astimezone().tzinfo
+
+        start = datetime.now(user_timezone).replace(hour=0, minute=0, second=0, microsecond=0)
+        end = start + timedelta(days=1)
+        result = service.events().list(
+            calendarId="primary",
+            timeMin=start.isoformat(),
+            timeMax=end.isoformat(),
+            maxResults=100,
+            singleEvents=True,
+            orderBy="startTime",
+        ).execute()
+        events = result.get("items", [])
+        if not events:
+            return "No upcoming events found for today."
+
+        rows = []
+        for event in events[:5]:
+            event_start = event.get("start", {})
+            when = event_start.get("dateTime") or event_start.get("date", "")
+            location = event.get("location")
+            suffix = f" at {location}" if location else ""
+            rows.append(f"{event.get('summary', 'Untitled Event')} at {when}{suffix}")
+        return f"You have {len(events)} event(s) today: " + "; ".join(rows) + "."
     
     async def stream_message(
         self, 
@@ -168,6 +413,15 @@ class VertexAgentClient:
             await self.initialize()
         
         try:
+            if self._use_local_agent:
+                result = await self.send_message(user_id, session_id, message)
+                yield {
+                    "content": result["response"],
+                    "session_id": session_id,
+                    "user_id": user_id,
+                }
+                return
+
             for event in self._agent_app.stream_query(
                 user_id=user_id,
                 session_id=session_id,
