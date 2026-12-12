@@ -367,7 +367,7 @@ class TestCalendarAgentBehavior(unittest.TestCase):
         
         # Test agent properties
         self.assertEqual(calendar_agent.name, "calendar_agent")
-        self.assertEqual(calendar_agent.model, "gemini-2.0-flash")
+        self.assertEqual(calendar_agent.model, "gemini-2.5-flash")
         self.assertIn("Google Calendar operations", calendar_agent.description)
         
         # Test that agent has all expected tools

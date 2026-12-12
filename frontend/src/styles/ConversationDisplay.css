@@ -228,9 +228,54 @@
   }
 }
 
-/* Remove input section styles completely */
-/* These styles have been removed:
-- .conversation-input
-- .text-input  
-- .send-button
-*/
+/* Text input fallback bar - secondary to voice, useful for precise content
+   (emails, URLs, exact names) that speech recognition often mis-hears */
+.conversation-text-input-bar {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+  border-top: 1px solid var(--border);
+  background-color: var(--background-alt);
+}
+
+.conversation-text-input {
+  flex: 1;
+  padding: 0.6rem 0.875rem;
+  border-radius: 1.5rem;
+  border: 1px solid var(--border);
+  background-color: var(--background);
+  color: var(--text);
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.conversation-text-input:focus {
+  border-color: var(--primary-blue);
+}
+
+.conversation-text-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.conversation-text-send-button {
+  padding: 0.6rem 1.25rem;
+  border-radius: 1.5rem;
+  border: none;
+  background: linear-gradient(135deg, var(--primary-blue), var(--primary-teal));
+  color: white;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.conversation-text-send-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.conversation-text-send-button:not(:disabled):hover {
+  opacity: 0.9;
+}

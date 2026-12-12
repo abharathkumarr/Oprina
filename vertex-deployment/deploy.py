@@ -17,6 +17,7 @@ flags.DEFINE_string("resource_id", None, "ReasoningEngine resource ID.")
 flags.DEFINE_string("user_id", "test_user", "User ID for session operations.")
 flags.DEFINE_string("session_id", None, "Session ID for operations.")
 flags.DEFINE_bool("create", False, "Creates a new deployment.")
+flags.DEFINE_bool("update", False, "Updates an existing deployment in place (same resource ID).")
 flags.DEFINE_bool("delete", False, "Deletes an existing deployment.")
 flags.DEFINE_bool("list", False, "Lists all deployments.")
 flags.DEFINE_bool("create_session", False, "Creates a new session.")
@@ -32,6 +33,7 @@ flags.DEFINE_string(
 flags.mark_bool_flags_as_mutual_exclusive(
     [
         "create",
+        "update",
         "delete",
         "list",
         "create_session",
@@ -271,6 +273,53 @@ def create() -> None:
         raise
 
 
+def update(resource_id: str) -> None:
+    """Updates an existing deployment in place, keeping the same resource ID.
+
+    Use this instead of create() when redeploying a code fix - it avoids
+    generating a new resource name, so nothing downstream (e.g. backend/.env's
+    VERTEX_AI_AGENT_ID) needs to change.
+    """
+    print(f"🔄 Updating existing deployment: {resource_id}")
+
+    app = reasoning_engines.AdkApp(
+        agent=root_agent,
+        enable_tracing=True,
+    )
+
+    env_vars = {
+        "SUPABASE_URL": os.getenv("SUPABASE_URL"),
+        "SUPABASE_KEY": os.getenv("SUPABASE_KEY"),
+        "SUPABASE_SERVICE_KEY": os.getenv("SUPABASE_SERVICE_KEY"),
+        "GOOGLE_CLIENT_ID": os.getenv("GOOGLE_CLIENT_ID"),
+        "GOOGLE_CLOUD_STAGING_BUCKET": os.getenv("GOOGLE_CLOUD_STAGING_BUCKET"),
+        "GOOGLE_CLIENT_SECRET": os.getenv("GOOGLE_CLIENT_SECRET"),
+        "ENCRYPTION_KEY": os.getenv("ENCRYPTION_KEY"),
+    }
+
+    requirements = [
+        "google-cloud-aiplatform[adk,agent_engines]",
+        "google-auth",
+        "google-auth-oauthlib",
+        "google-api-python-client",
+        "google-genai",
+        "cryptography",
+    ]
+
+    try:
+        remote_app = agent_engines.update(
+            resource_name=resource_id,
+            agent_engine=app,
+            requirements=requirements,
+            extra_packages=["./oprina"],
+            env_vars=env_vars,
+        )
+        print(f"✅ Updated remote app: {remote_app.resource_name}")
+    except Exception as e:
+        print(f"❌ Update failed: {e}")
+        raise
+
+
 def delete(resource_id: str) -> None:
     """Deletes an existing deployment."""
     remote_app = agent_engines.get(resource_id)
@@ -383,6 +432,11 @@ def main(argv=None):
         test_token_service()
     elif FLAGS.create:
         create()
+    elif FLAGS.update:
+        if not FLAGS.resource_id:
+            print("resource_id is required for update")
+            return
+        update(FLAGS.resource_id)
     elif FLAGS.delete:
         if not FLAGS.resource_id:
             print("resource_id is required for delete")
@@ -418,7 +472,7 @@ def main(argv=None):
         send_message(FLAGS.resource_id, user_id, FLAGS.session_id, FLAGS.message)
     else:
         print(
-            "Please specify one of: --create, --delete, --list, --create_session, --list_sessions, --get_session, --send, or --test_tokens"
+            "Please specify one of: --create, --update, --delete, --list, --create_session, --list_sessions, --get_session, --send, or --test_tokens"
         )
 
 

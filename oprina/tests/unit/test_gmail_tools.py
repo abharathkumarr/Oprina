@@ -500,7 +500,7 @@ class TestGmailAgentBehavior(unittest.TestCase):
         
         # Test agent properties
         self.assertEqual(email_agent.name, "email_agent")
-        self.assertEqual(email_agent.model, "gemini-2.0-flash")
+        self.assertEqual(email_agent.model, "gemini-2.5-flash")
         self.assertIn("Gmail operations", email_agent.description)
         
         # Test that agent has all expected tools

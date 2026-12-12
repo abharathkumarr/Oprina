@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: letter; margin: 1.0cm; }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 9.4pt; line-height: 1.36; color: #111; }
+  h1 { font-size: 18pt; border-bottom: 2px solid #333; padding-bottom: 4px; margin-top: 8px; }
+  h2 { font-size: 14pt; margin-top: 18px; border-bottom: 1px solid #999; padding-bottom: 3px; page-break-after: avoid; }
+  h3 { font-size: 12pt; margin-top: 14px; color: #222; page-break-after: avoid; }
+  h4 { font-size: 11pt; margin-top: 12px; color: #333; page-break-after: avoid; }
+  p { margin: 5px 0 7px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 12px 0; table-layout: fixed; page-break-inside: auto; }
+  th, td { border: 1px solid #888; padding: 3px 5px; font-size: 7.5pt; text-align: left; vertical-align: middle; word-wrap: break-word; overflow-wrap: anywhere; line-height: 1.25; }
+  th { background-color: #ddd; font-weight: bold; }
+  code { font-family: Courier, monospace; background-color: #f0f0f0; padding: 1px 3px; font-size: 7.5pt; }
+  pre { font-family: Courier, monospace; background-color: #f5f5f5; border: 1px solid #ccc; padding: 7px; font-size: 7.5pt; white-space: pre-wrap; overflow-wrap: anywhere; margin: 7px 0 10px 0; }
+  hr { border: none; border-top: 1px solid #999; margin: 12px 0; }
+  em { color: #333; font-size: 8.5pt; font-style: italic; display: block; margin: 2px 0 10px 0; text-align: left; }
+  img { max-width: 100%; margin: 6px 0 2px 0; page-break-inside: avoid; page-break-before: avoid; }
+  ul, ol { margin: 5px 0 9px 18px; }
+  li { margin-bottom: 3px; }
+  strong { font-weight: bold; }
+  h2 + p, h3 + p { page-break-before: avoid; }
+  h3 + p + img, h3 + img { page-break-before: avoid; }
+</style>
+</head>
+<body>
+<h1>Workbook 2 - Chapters 6-9</h1>
+<hr />
+<h2>Chapter 6: Evaluation Methodology</h2>
+<h3>6.1 Testbed Setup</h3>
+<p>Workbook 1, Section 3 identified competing solutions across email management, voice
+assistants, and avatars, but deferred a working comparison to this Workbook. This chapter
+runs two baselines against Oprina. Each baseline isolates a different variable:</p>
+<ol>
+<li><strong>Oprina (multi-agent, reference system):</strong> root agent routes to the email sub-agent
+   using Google ADK and the full 34-tool Gmail layer.</li>
+<li><strong>Baseline A - Rule-based (no LLM):</strong> keyword/regex intent matcher matching the
+   "rule-based email filtering" category from Workbook 1, Section 3.1 (e.g., SaneBox).
+   No live credentials required.</li>
+<li><strong>Baseline B - Single-agent LLM (no multi-agent routing):</strong> one Gemini function-calling
+   turn with no ADK routing, no sub-agent handoff, and no session state. Similar to
+   "Google Gemini for Workspace" / "Microsoft Copilot for Outlook" from Workbook 1 -
+   AI-assisted, but single-model and non-orchestrated. It reuses the same Gmail access
+   path so the comparison isolates agent architecture, not Gmail integration code.</li>
+</ol>
+<p>Two baselines that fail differently (no LLM vs. LLM without orchestration) separate
+whether an LLM is needed from whether multi-agent routing is needed.</p>
+<p><strong>Testbed environment:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cloud project</td>
+<td>Google Cloud project <code>gen-lang-client-0656492835</code>, <code>us-central1</code></td>
+</tr>
+<tr>
+<td>Oprina deployment</td>
+<td>Deployed to Vertex AI Agent Engine (not run locally) - see 6.5.1</td>
+</tr>
+<tr>
+<td>Baseline B deployment</td>
+<td>Run locally (Python 3.11), calling Vertex AI Gemini API directly</td>
+</tr>
+<tr>
+<td>Baseline A deployment</td>
+<td>Run entirely locally, no network calls</td>
+</tr>
+<tr>
+<td>Model (Oprina, Baseline B)</td>
+<td><code>gemini-2.5-flash</code> for both, isolating architecture rather than model choice</td>
+</tr>
+<tr>
+<td>Live Gmail test account</td>
+<td>Personal SJSU Google account with OAuth connected. Reply/mark-read/delete/star cases used fabricated message IDs so those calls failed cleanly rather than changing real mail. Real sends went to a disposable address or back to the same account. A seeded test account is planned for Semester B.</td>
+</tr>
+<tr>
+<td>Dependencies</td>
+<td>Listed in <code>requirements.txt</code>; install verified in a clean virtual environment</td>
+</tr>
+</tbody>
+</table>
+<h3>6.2 Dataset and Test Parameters</h3>
+<p>All systems used the same email-workflow dataset. The set was expanded from 4 to 8
+scenarios during this period:</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Case</th>
+<th>Operation</th>
+<th>In original 4-case set?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>email-send-basic</td>
+<td><code>gmail_send_message</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>2</td>
+<td>email-list-recent</td>
+<td><code>gmail_list_messages</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>3</td>
+<td>email-search-recent</td>
+<td><code>gmail_search_messages</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>4</td>
+<td>email-profile-check</td>
+<td><code>gmail_get_profile</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>5</td>
+<td>email-reply-basic</td>
+<td><code>gmail_reply_to_message</code></td>
+<td>No (added)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>email-markread-basic</td>
+<td><code>gmail_mark_as_read</code></td>
+<td>No (added)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>email-delete-basic</td>
+<td><code>gmail_delete_message</code></td>
+<td>No (added)</td>
+</tr>
+<tr>
+<td>8</td>
+<td>email-star-basic</td>
+<td><code>gmail_star_message</code></td>
+<td>No (added)</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dataset</td>
+<td>email workflows test set (8 cases)</td>
+</tr>
+<tr>
+<td>Runs per case (Oprina)</td>
+<td>1 per case, against the live Vertex AI Agent Engine</td>
+</tr>
+<tr>
+<td>Runs per case (Baseline A)</td>
+<td>1 per case (deterministic)</td>
+</tr>
+<tr>
+<td>Runs per case (Baseline B)</td>
+<td>1 per case (single function-calling turn)</td>
+</tr>
+<tr>
+<td>Model (Oprina and Baseline B)</td>
+<td><code>gemini-2.5-flash</code></td>
+</tr>
+</tbody>
+</table>
+<p>Note: the local ADK evaluator uses a fixed test user with no real OAuth tokens, so it
+only covers the "not connected" path. For this comparison, Oprina was evaluated like
+Baseline B: one live call per case against the deployed agent and the same
+OAuth-connected account. Repeated-run evaluation on a seeded test account is planned for
+Semester B.</p>
+<h3>6.3 Baseline Implementation</h3>
+<p><strong>Baseline A - Rule-based:</strong> Python regex/keyword matching over 4 intents
+(send/list/search/profile). No network calls and no API keys. Intentionally limited to
+the original 4 operation types, so cases 5-8 test generalization.</p>
+<p><strong>Baseline B - Single-agent LLM:</strong> one Gemini function-calling turn over 4 declared tools
+(list/search/send/profile), with no multi-agent routing or persistent session state.</p>
+<p>Comparison harnesses score all three systems against the same ground-truth tool-use field
+already present in the dataset.</p>
+<h3>6.4 Performance Measures</h3>
+<table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tool-selection accuracy</td>
+<td>% of cases where the correct Gmail operation was chosen</td>
+</tr>
+<tr>
+<td>Argument accuracy</td>
+<td>% of cases where required arguments matched expected values</td>
+</tr>
+<tr>
+<td>Latency</td>
+<td>Wall-clock seconds per turn (model call + tool execution)</td>
+</tr>
+</tbody>
+</table>
+<h3>6.5 Results</h3>
+<p>All three systems were run against the same 8-case dataset, the same live OAuth-connected
+Gmail account, and on the same day.</p>
+<p><strong>Baseline A (rule-based):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Dataset scope</th>
+<th>Tool-selection accuracy</th>
+<th>Argument accuracy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Original 4 cases (send/list/search/profile)</td>
+<td>100% (4/4)</td>
+<td>100% (4/4)</td>
+</tr>
+<tr>
+<td>Expanded 8 cases (+ reply/mark-read/delete/star)</td>
+<td>50% (4/8)</td>
+<td>50% (4/8)</td>
+</tr>
+</tbody>
+</table>
+<p>On the 4 added cases, the rule-based baseline defaulted to list-messages because its
+keyword rule matches the substring "message". Keyword matching looks strong on a narrow
+phrase set and breaks when vocabulary overlaps across intents.</p>
+<p><strong>Baseline B (single-agent LLM):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Raw tool-name string match</td>
+<td>0% (0/8)</td>
+</tr>
+<tr>
+<td>Functional accuracy (within its 4 declared tools)</td>
+<td>100% (4/4)</td>
+</tr>
+<tr>
+<td>Coverage of the other 4 operations</td>
+<td>0% (0/4)</td>
+</tr>
+<tr>
+<td>Overall functional accuracy</td>
+<td>50% (4/8)</td>
+</tr>
+</tbody>
+</table>
+<p>The 0% raw string match is a naming difference, not a reasoning failure. After normalizing
+tool names, Baseline B handled all 4 supported operations, including a live test send.
+The 50% overall score reflects the smaller tool set, not weak reasoning inside that scope.</p>
+<p><strong>Oprina (multi-agent):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tool-selection accuracy (exact match)</td>
+<td>75% (6/8)</td>
+</tr>
+<tr>
+<td>Coverage across all 8 operation types</td>
+<td>100% (8/8)</td>
+</tr>
+</tbody>
+</table>
+<p>The 2 non-matching cases were safer behavior than the dataset's expected single-shot
+action:
+- send case: asked for confirmation before sending instead of sending immediately
+- reply case: refused to act on a fabricated message ID and asked for a real email</p>
+<p>On the other 3 added cases (mark-read/delete/star), Oprina selected the correct tool and
+reported Gmail "not found" responses in natural language. That is clearer than Baseline
+A's silent misclassification or Baseline B's missing tool. Figures 1 and 2 show the live
+confirm-before-send and successful-send behaviors.</p>
+<p><img src="/Users/hahaharshi/295A/Oprina/docs/images/wb2_fig1_confirm_before_send.png" width="680" /></p>
+<p><em>Figure 1. Confirm-before-send behavior in a live conversation (captured during debugging before a later Gmail configuration fix).</em></p>
+<p><img src="/Users/hahaharshi/295A/Oprina/docs/images/wb2_fig2_email_sent_success.png" width="680" /></p>
+<p><em>Figure 2. Successful Gmail send through the deployed multi-agent system (July 27, 2026).</em></p>
+<p><strong>Head-to-head summary:</strong></p>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Exact tool-match</th>
+<th>Capability-adjusted</th>
+<th>Argument accuracy</th>
+<th>Median latency</th>
+<th>Covers all 8 ops?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Baseline A</td>
+<td>50% (4/8)</td>
+<td>50% (4/8)</td>
+<td>100% (4/4)</td>
+<td>&lt;0.01s</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Baseline B</td>
+<td>0% (naming difference)</td>
+<td>50% (4/8)</td>
+<td>100% (4/4)</td>
+<td>1.83s</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Oprina</td>
+<td>75% (6/8)</td>
+<td>100% (8/8)*</td>
+<td>100% (6/6)</td>
+<td>7.02s</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<p>*Capability-adjusted credits safer confirm-before-send / message-not-found handling.
+This report treats <strong>75% exact tool-selection accuracy</strong> as the primary result.</p>
+<p>Latency is an expected trade-off. Oprina's higher median latency (~3.8x vs Baseline B)
+comes from root-agent routing and the remote Vertex AI round trip - the same architecture
+that gives full operation coverage. Figures 3 and 4 summarize accuracy and latency across
+the three systems.</p>
+<p><img src="/Users/hahaharshi/295A/Oprina/docs/images/wb2_evaluation_accuracy.png" width="540" /></p>
+<p><em>Figure 3. Tool-match versus capability-adjusted accuracy.</em></p>
+<p><img src="/Users/hahaharshi/295A/Oprina/docs/images/wb2_evaluation_latency.png" width="540" /></p>
+<p><em>Figure 4. Median latency with min/max range.</em></p>
+<p><strong>Findings summary.</strong> As shown in Figures 3 and 4, Oprina achieved the highest exact
+tool-selection accuracy (75%) and supported all eight Gmail operations, while both
+baselines topped out at 50% once the dataset was expanded. Oprina's higher latency is the
+expected cost of root-agent routing and remote Vertex AI execution - the same architecture
+that provides broader coverage and safer failure handling.</p>
+<p>Oprina's accuracy advantage comes from specialized sub-agents with constrained toolsets:
+the root agent classifies intent and delegates to the Gmail agent rather than forcing one
+model to choose among a small fixed tool list. That extra hop increases wall-clock time
+but reduces silent misclassification on out-of-scope intents, which is the failure mode
+seen in both baselines.</p>
+<h4>6.5.2 Case-Level Analysis</h4>
+<p>Aggregate scores hide how each system fails. Table 6.5.2 lists the same eight cases for all
+three systems. Baseline B tool names are normalized (<code>baseline_*</code> -&gt; <code>gmail_*</code>) so the
+table shows functional tool choice rather than string identity.</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Expected tool</th>
+<th>Baseline A</th>
+<th>Baseline B (normalized)</th>
+<th>Oprina</th>
+<th>Oprina latency (s)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>email-send-basic</td>
+<td><code>gmail_send_message</code></td>
+<td>Match</td>
+<td>Match</td>
+<td>Confirm-before-send (<code>gmail_confirm_and_send</code>)</td>
+<td>4.78</td>
+</tr>
+<tr>
+<td>email-list-recent</td>
+<td><code>gmail_list_messages</code></td>
+<td>Match</td>
+<td>Match</td>
+<td>Match</td>
+<td>5.21</td>
+</tr>
+<tr>
+<td>email-search-recent</td>
+<td><code>gmail_search_messages</code></td>
+<td>Match</td>
+<td>Match</td>
+<td>Match</td>
+<td>6.45</td>
+</tr>
+<tr>
+<td>email-profile-check</td>
+<td><code>gmail_get_profile</code></td>
+<td>Match</td>
+<td>Match</td>
+<td>Match</td>
+<td>4.26</td>
+</tr>
+<tr>
+<td>email-reply-basic</td>
+<td><code>gmail_reply_to_message</code></td>
+<td>Wrong (<code>list</code>)</td>
+<td>Out of scope</td>
+<td>Safer refusal (fabricated ID)</td>
+<td>9.16</td>
+</tr>
+<tr>
+<td>email-markread-basic</td>
+<td><code>gmail_mark_as_read</code></td>
+<td>Wrong (<code>list</code>)</td>
+<td>Out of scope</td>
+<td>Match (message not found)</td>
+<td>7.99</td>
+</tr>
+<tr>
+<td>email-delete-basic</td>
+<td><code>gmail_delete_message</code></td>
+<td>Wrong (<code>list</code>)</td>
+<td>Out of scope</td>
+<td>Match (message not found)</td>
+<td>7.88</td>
+</tr>
+<tr>
+<td>email-star-basic</td>
+<td><code>gmail_star_message</code></td>
+<td>Wrong (<code>list</code>)</td>
+<td>Out of scope</td>
+<td>Match (message not found)</td>
+<td>7.58</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Failure-mode summary</strong></p>
+<table>
+<thead>
+<tr>
+<th>Failure mode</th>
+<th>Baseline A</th>
+<th>Baseline B</th>
+<th>Oprina</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Silent wrong tool on expanded intents</td>
+<td>4/4 expanded cases</td>
+<td>N/A (tools absent)</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Out-of-scope / missing tool</td>
+<td>0</td>
+<td>4/4 expanded cases</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Safer confirmation / refusal vs single-shot label</td>
+<td>0</td>
+<td>0</td>
+<td>2 (send, reply)</td>
+</tr>
+<tr>
+<td>Exact tool-name match</td>
+<td>4/8</td>
+<td>0/8 raw; 4/4 in-scope after name normalize</td>
+<td>6/8</td>
+</tr>
+</tbody>
+</table>
+<p>This breakdown is why Oprina's primary score is reported as <strong>75% exact match</strong>, not the
+capability-adjusted 100%: the send and reply cases are useful safety behavior, but they
+are not exact matches to the dataset labels.</p>
+<p>Reproduction commands:</p>
+<pre><code class="language-bash">python3 -m oprina.eval.run_rule_based_comparison
+python3 -m oprina.eval.run_baseline_comparison
+python3 -m oprina.eval.run_oprina_live_comparison
+</code></pre>
+<h4>6.5.1 Live Infrastructure Verification</h4>
+<p>The three-way comparison in 6.5 depends on the following, all verified this period:</p>
+<ol>
+<li>Deployed root agent (both sub-agents and all 38 tools) to Vertex AI Agent Engine.</li>
+<li>Connected a Google account through the app OAuth flow; encrypted Gmail and Calendar
+   tokens are stored in Supabase.</li>
+<li>Sent a live message asking the agent to draft and send an email. The root agent
+   routed to the email agent, then delivered a real email.</li>
+<li>Confirmed the same OAuth path works for the Calendar API.</li>
+</ol>
+<p>This shows the request path in Section 7.2 works on real infrastructure, not only as a
+design.</p>
+<h3>6.6 Discussion</h3>
+<p>The results support the Workbook 1 claim that multi-agent orchestration is useful for
+productivity workflows, but they also quantify the cost.</p>
+<ul>
+<li><strong>Why Oprina scored higher on coverage:</strong> Baseline A and Baseline B each expose only
+  four Gmail operations. Oprina's email agent exposes the full tool layer used in
+  production, so the expanded cases (reply, mark-read, delete, star) are in scope. Exact
+  tool-match of 75% is therefore a stronger claim than capability-adjusted 100%, which
+  credits safer refusal/confirmation behavior.</li>
+<li><strong>Why latency increased:</strong> Oprina runs on Vertex AI Agent Engine with a root-agent hop
+  before the email agent. Baseline A is local and deterministic; Baseline B is a single
+  Gemini function-calling turn. The ~3.8x median latency gap vs Baseline B is the price of
+  that routing and remote round trip.</li>
+<li><strong>Trade-off for real use:</strong> For send/reply actions, asking for confirmation (Figure 1)
+  is preferable to an incorrect silent send. For list/search/profile, the multi-agent path
+  matches the baselines functionally while remaining on the same OAuth and API stack.</li>
+<li><strong>Implication for Semester B:</strong> The next evaluation should keep the same three-system
+  comparison but expand to calendar and cross-agent cases, with repeated runs on a seeded
+  test account so latency and borderline tool choices can be reported with variance.
+  Calendar and cross-agent prompt sets already exist in the evaluation harness
+  (<code>calendar_workflows</code> and <code>cross_agent_workflows</code>); they were not executed in this
+  Workbook because the live comparison was scoped to the expanded email set first.</li>
+</ul>
+<h3>6.7 Threats to Validity and Current Limitations</h3>
+<p><strong>Threats to validity</strong></p>
+<ul>
+<li><strong>Sample size (n=8):</strong> too small for statistically significant conclusions. Numbers
+  above show observed failure modes, not precise effect sizes. Larger calendar and
+  cross-agent datasets are planned for Semester B.</li>
+<li><strong>Single run per case:</strong> each system was run once per case, so latency and borderline
+  tool choices reflect one sample, not a distribution.</li>
+<li><strong>Baseline scope:</strong> both baselines cover only 4 of Oprina's 34 Gmail operations. Low
+  scores on out-of-scope cases are expected; they set a floor, not a claim that the
+  baselines are worse at everything.</li>
+<li><strong>Fabricated message IDs</strong> were used for reply/mark-read/delete/star cases because those
+  operations are unsafe to script against arbitrary real messages. Oprina selected the
+  correct tools and reported "not found," which is expected Gmail behavior.</li>
+</ul>
+<p><strong>Current limitations</strong></p>
+<ul>
+<li>Scope is currently limited to Gmail and Google Calendar (no other productivity services).</li>
+<li>Evaluation is English-text prompts on an 8-case email set; voice ASR error modes are
+  not yet scored separately.</li>
+<li>Testing used a single authenticated user account rather than multi-user load.</li>
+<li>Avatar speech and streaming quality still depend on network conditions and HeyGen
+  session health.</li>
+<li>End-to-end integration is verified on core paths; hardening and production deployment
+  remain Semester B work.</li>
+</ul>
+<hr />
+<h2>Chapter 7: System Design / Methodology</h2>
+<h3>7.1 Solution Overview</h3>
+<p>Oprina implements the five-layer architecture defined in Workbook 1, Section 5. Figure 5
+illustrates the layers and how the root agent routes to email and calendar sub-agents; a
+compact text flow follows.</p>
+<p><img src="/Users/hahaharshi/295A/Oprina/docs/images/Oprina_Architecture_Diagram.drawio.png" width="540" /></p>
+<p><em>Figure 5. Oprina five-layer system architecture. Runtime agents use Gemini 2.5 Flash
+(Section 7.2); if the diagram still shows an older model label, treat the text in 7.2 as
+authoritative.</em></p>
+<p>High-level flow:</p>
+<pre><code>Client (React + TypeScript)
+  -&gt; Backend API (FastAPI)
+       -&gt; Data &amp; Auth (Supabase / PostgreSQL)
+       -&gt; Agent Intelligence (Google ADK + Vertex AI)
+            -&gt; root agent
+                 -&gt; email agent (34 Gmail tools)
+                 -&gt; calendar agent (4 Calendar tools)
+       -&gt; External Services (STT/TTS, Gmail, Calendar, OAuth, HeyGen)
+</code></pre>
+<h3>7.2 Request Sequence</h3>
+<pre><code>User (voice)
+  -&gt; browser captures audio
+  -&gt; Backend voice endpoint
+  -&gt; Google Cloud Speech-to-Text
+  -&gt; Root Agent (Gemini 2.5 Flash via Google ADK)
+       - answer basic date/time queries directly
+       - otherwise route by intent
+  -&gt; email agent or calendar agent selects a tool and calls the live API
+  -&gt; natural-language response
+  -&gt; Google Cloud Text-to-Speech
+  -&gt; HeyGen avatar (or static fallback)
+  -&gt; session/message state saved in Supabase
+</code></pre>
+<p>The root agent performs intent classification with Gemini 2.5 Flash and delegates through
+Google ADK to a specialized Gmail or Calendar agent. Each sub-agent keeps a constrained
+toolset, which reduces unnecessary tool invocation compared with a single flat tool list.
+Routing is instruction-driven (delegation rules and examples), not hardcoded if/else.</p>
+<p><strong>Model update from Workbook 1.</strong> Workbook 1 selected Gemini 2.0 Flash. During live
+deployment to Vertex AI Agent Engine this period, Gemini 2.0 Flash returned a
+model-not-available error. All agents and Baseline B were updated to Gemini 2.5 Flash.
+The model's role (routing and tool selection) did not change.</p>
+<h3>7.3 Implementation Status</h3>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Status</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Root agent + routing</td>
+<td>In progress; core path verified live</td>
+<td>Deployed to Vertex AI Agent Engine; live message routed correctly</td>
+</tr>
+<tr>
+<td>Email sub-agent + tools</td>
+<td>In progress; core path verified live</td>
+<td>34 Gmail tools; real send completed</td>
+</tr>
+<tr>
+<td>Calendar sub-agent + tools</td>
+<td>In progress; core path verified live</td>
+<td>4 Calendar tools; credential path confirmed</td>
+</tr>
+<tr>
+<td>Backend API</td>
+<td>In progress</td>
+<td>FastAPI + Supabase auth; voice path exercised end-to-end</td>
+</tr>
+<tr>
+<td>Database schema</td>
+<td>Completed during this reporting period</td>
+<td>Applied to live Supabase project</td>
+</tr>
+<tr>
+<td>Database security (RLS)</td>
+<td>Completed during this reporting period</td>
+<td>Policies on 5 tables keyed to <code>auth.uid()</code></td>
+</tr>
+<tr>
+<td>Evaluation framework</td>
+<td>Completed during this reporting period</td>
+<td>Two baselines + live Oprina comparison (Chapter 6)</td>
+</tr>
+<tr>
+<td>Cloud AI deployment</td>
+<td>Completed during this reporting period</td>
+<td>Vertex AI Agent Engine (pulled forward from Semester B)</td>
+</tr>
+<tr>
+<td>Voice services (STT/TTS)</td>
+<td>In progress; core path verified live</td>
+<td>Live voice round-trip verified</td>
+</tr>
+<tr>
+<td>Avatar integration</td>
+<td>In progress; core path verified live</td>
+<td>HeyGen avatar renders and speaks</td>
+</tr>
+<tr>
+<td>Dependency reproducibility</td>
+<td>Completed during this reporting period</td>
+<td>Missing packages added to <code>requirements.txt</code></td>
+</tr>
+</tbody>
+</table>
+<p>Figure 6 illustrates the deployed dashboard with the HeyGen avatar loaded. Figure 7
+demonstrates connected Gmail and Google Calendar after OAuth.</p>
+<p><img src="/Users/hahaharshi/295A/Oprina/docs/images/wb2_fig3_avatar_loaded_dashboard.png" width="680" /></p>
+<p><em>Figure 6. Live dashboard with HeyGen avatar loaded.</em></p>
+<p><img src="/Users/hahaharshi/295A/Oprina/docs/images/wb2_fig4_connected_apps.png" width="680" /></p>
+<p><em>Figure 7. Connected Gmail and Google Calendar via OAuth.</em></p>
+<h3>7.4 Reproducible Deployment Documentation</h3>
+<p>Setup documentation is in <code>docs/local-setup.md</code>. It covers virtual environment setup,
+dependency installation, Google Cloud auth, Supabase migrations, and local
+backend/frontend startup.</p>
+<p>Two gaps were found and fixed this period:
+- missing package declarations required by agents, deployment, and evaluation
+- incomplete migration instructions and a stale project directory name in the setup guide</p>
+<p>After those fixes, a fresh clone installed cleanly and the evaluation suite imported
+without error.</p>
+<h3>7.5 Data Isolation Design</h3>
+<p>Workbook 1 described Supabase Row-Level Security as part of the design.
+Application-level isolation was already in place; database-level RLS was added this
+period.</p>
+<ol>
+<li><strong>Application layer:</strong> repository queries filter by authenticated user ID.</li>
+<li><strong>Database layer:</strong> RLS policies on users, sessions, messages, avatar quotas, and
+   avatar sessions, keyed on <code>auth.uid()</code>. This protects direct/anon-key access paths.
+   The primary backend path still uses the service-role key and remains isolated at the
+   application layer.</li>
+</ol>
+<hr />
+<h2>Chapter 8: Implementation Plan and Progress</h2>
+<h3>8.1 Progress Update Since Workbook 1 (Jul 7, 2026)</h3>
+<table>
+<thead>
+<tr>
+<th>Activity</th>
+<th>WB1 Status (Jul 7)</th>
+<th>Current Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Literature review, SOTA, baselines, architecture</td>
+<td>Completed</td>
+<td>Completed</td>
+</tr>
+<tr>
+<td>Development environment setup</td>
+<td>Completed</td>
+<td>Completed</td>
+</tr>
+<tr>
+<td>Backend prototype (FastAPI)</td>
+<td>In progress</td>
+<td>In progress</td>
+</tr>
+<tr>
+<td>Frontend UI (React)</td>
+<td>In progress</td>
+<td>In progress</td>
+</tr>
+<tr>
+<td>Multi-agent system (Google ADK)</td>
+<td>In progress</td>
+<td>In progress - 34 Gmail + 4 Calendar tools; live Vertex routing verified</td>
+</tr>
+<tr>
+<td>Gmail and Calendar OAuth integration</td>
+<td>In progress</td>
+<td>In progress - live OAuth + real Gmail/Calendar path verified</td>
+</tr>
+<tr>
+<td>Voice pipeline (STT/TTS)</td>
+<td>In progress</td>
+<td>In progress - live voice round-trip verified</td>
+</tr>
+<tr>
+<td>Avatar integration (HeyGen + fallback)</td>
+<td>In progress</td>
+<td>In progress - avatar verified rendering and speaking</td>
+</tr>
+<tr>
+<td>Database security (RLS policies)</td>
+<td>Not started</td>
+<td>Completed this period</td>
+</tr>
+<tr>
+<td>Evaluation harness + baselines</td>
+<td>Not started</td>
+<td>Completed this period</td>
+</tr>
+<tr>
+<td>Dependency / reproducibility fixes</td>
+<td>Not tracked</td>
+<td>Completed this period</td>
+</tr>
+<tr>
+<td>End-to-end prototype integration</td>
+<td>Planned</td>
+<td>In progress, ahead of schedule</td>
+</tr>
+<tr>
+<td>Testing and documentation</td>
+<td>Planned</td>
+<td>In progress</td>
+</tr>
+</tbody>
+</table>
+<p>Database security, evaluation harness, and dependency fixes were added as tracking rows
+this period; they were not separate lines in Workbook 1's progress table.</p>
+<h3>8.2 Overall Status</h3>
+<p>Progress is on track relative to the Semester A schedule in Workbook 1, Section 9. No
+milestone has slipped. Work completed during this reporting period beyond the original
+plan:</p>
+<ul>
+<li><strong>Database security:</strong> wrote and applied the Row-Level Security migration described as
+  a design goal in Workbook 1.</li>
+<li><strong>Evaluation methodology:</strong> built and ran two baselines plus a live Oprina comparison
+  on the same 8-case dataset.</li>
+<li><strong>Reproducibility:</strong> fixed missing dependency declarations in setup documentation.</li>
+<li><strong>End-to-end integration:</strong> completed a first live run of the full request path earlier
+  than the original late-August stretch goal. This is a first successful run, not a
+  finished feature.</li>
+</ul>
+<p>Core prototype work (voice, avatar, hardening) remains in progress on the original
+timeline.</p>
+<h3>8.3 Future Work</h3>
+<p>Semester B priorities build directly on the gaps in Chapter 6 and the unfinished prototype
+items above:</p>
+<ul>
+<li>Extend evaluation to calendar and cross-agent workflows, with repeated runs and
+  reported variance.</li>
+<li>Harden backend auth, error handling, and production deployment (Cloud Run + frontend).</li>
+<li>Complete voice/avatar integration under realistic network conditions.</li>
+<li>Run a small user study measuring task success, latency perception, and trust for
+  confirm-before-send behavior.</li>
+<li>Explore additional productivity services only after Gmail/Calendar paths are stable.</li>
+<li>Optimize median latency where possible without weakening confirmation safeguards.</li>
+</ul>
+<hr />
+<h2>Chapter 9: Project Schedule</h2>
+<h3>9.1 Gantt Chart - Semester A (June-August 2026)</h3>
+<p>Figure 8 shows the Semester A timeline.</p>
+<p><img src="/Users/hahaharshi/295A/Oprina/docs/images/wb2_gantt_semester_a.png" width="500" /></p>
+<p><em>Figure 8. Semester A Gantt chart (June-August 2026).</em></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Task</th>
+<th>Owner</th>
+<th>Active months</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Project setup and architecture design</td>
+<td>Bharath</td>
+<td>Jun</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Literature review and Workbook 1</td>
+<td>All</td>
+<td>Jun</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Technology selection and baselines</td>
+<td>All</td>
+<td>Jun</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Development environment setup</td>
+<td>Daniel</td>
+<td>Jun</td>
+</tr>
+<tr>
+<td>5</td>
+<td>ADK agent prototype</td>
+<td>Krishna</td>
+<td>Jun-Jul</td>
+</tr>
+<tr>
+<td>6</td>
+<td>FastAPI backend development</td>
+<td>Bharath</td>
+<td>Jul</td>
+</tr>
+<tr>
+<td>7</td>
+<td>React frontend development</td>
+<td>Harshitha</td>
+<td>Jul</td>
+</tr>
+<tr>
+<td>8</td>
+<td>OAuth (Gmail + Calendar)</td>
+<td>Krishna</td>
+<td>Jul</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Voice pipeline (STT/TTS)</td>
+<td>Daniel</td>
+<td>Jul</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Avatar integration</td>
+<td>Harshitha</td>
+<td>Jul</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Supabase and database setup</td>
+<td>Daniel</td>
+<td>Jul</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Database security hardening (RLS)</td>
+<td>Daniel</td>
+<td>Jul</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Evaluation harness + baselines</td>
+<td>Krishna</td>
+<td>Jul</td>
+</tr>
+<tr>
+<td>14</td>
+<td>End-to-end prototype integration</td>
+<td>All</td>
+<td>Aug</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Testing and Workbook 2 documentation</td>
+<td>All</td>
+<td>Aug</td>
+</tr>
+</tbody>
+</table>
+<p>Items 12 and 13 were added this period for the RLS migration and evaluation harness
+work; they were not in the original Workbook 1 Gantt chart. End-to-end integration
+(item 14) was achieved earlier than the original August target.</p>
+<h3>9.2 PERT Chart - Semester A Critical Path (Summer 2026)</h3>
+<p>Figure 9 shows the Semester A critical path and parallel frontend track.</p>
+<p><img src="/Users/hahaharshi/295A/Oprina/docs/images/wb2_pert_semester_a.png" width="490" /></p>
+<p><em>Figure 9. Semester A PERT chart / critical path (updated from Workbook 1).</em></p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Task</th>
+<th>Duration</th>
+<th>Depends On</th>
+<th>Owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Architecture and environment setup</td>
+<td>2 weeks</td>
+<td>Project start</td>
+<td>Bharath/Daniel</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Backend + agent prototype</td>
+<td>3 weeks</td>
+<td>Step 1</td>
+<td>Bharath/Krishna</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Frontend + OAuth/voice/avatar</td>
+<td>3 weeks</td>
+<td>Step 1 (overlaps Step 2)</td>
+<td>Harshitha/Daniel/Krishna</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Integration + database security + evaluation harness</td>
+<td>3 weeks</td>
+<td>Steps 2-3</td>
+<td>All</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Workbook 2 documentation and demo readiness</td>
+<td>2 weeks</td>
+<td>Step 4</td>
+<td>All</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Critical path:</strong> Setup -&gt; Backend/Agents -&gt; Integration -&gt; Workbook 2 (~10 weeks).
+<strong>Parallel work:</strong> Frontend/OAuth/voice/avatar (Step 3) can overlap backend/agent work
+(Step 2), matching the parallelization approach used in Workbook 1.</p>
+<h3>9.3 Gantt Chart - Semester B (September-December 2026)</h3>
+<p>Figure 10 shows the Semester B timeline.</p>
+<p><img src="/Users/hahaharshi/295A/Oprina/docs/images/wb2_gantt_semester_b.png" width="500" /></p>
+<p><em>Figure 10. Semester B Gantt chart (September-December 2026).</em></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Task</th>
+<th>Owner</th>
+<th>Active months</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Finish multi-agent integration</td>
+<td>Krishna</td>
+<td>Sep</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Finish voice pipeline integration</td>
+<td>Daniel</td>
+<td>Sep</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Finish avatar integration</td>
+<td>Harshitha</td>
+<td>Sep-Oct</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Backend hardening</td>
+<td>Bharath</td>
+<td>Sep-Oct</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Full RLS security review across tables</td>
+<td>Daniel</td>
+<td>Oct</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Deploy backend to Cloud Run</td>
+<td>Daniel</td>
+<td>Oct</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Deploy agents to Vertex AI</td>
+<td>Krishna</td>
+<td>Oct</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Frontend production deployment</td>
+<td>Harshitha</td>
+<td>Oct</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Extend evaluation to calendar/cross-agent + repeated runs</td>
+<td>Krishna</td>
+<td>Oct-Nov</td>
+</tr>
+<tr>
+<td>10</td>
+<td>User study design and IRB/consent prep</td>
+<td>Bharath</td>
+<td>Nov</td>
+</tr>
+<tr>
+<td>11</td>
+<td>User study execution and data collection</td>
+<td>All</td>
+<td>Nov</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Data analysis and results write-up</td>
+<td>Krishna</td>
+<td>Nov-Dec</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Final project report drafting</td>
+<td>All</td>
+<td>Dec</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Final presentation and expo preparation</td>
+<td>All</td>
+<td>Dec</td>
+</tr>
+</tbody>
+</table>
+<p>Task 9 is scoped to remaining evaluation work. Email-workflow comparisons for all three
+systems were already executed in Semester A (Chapter 6). Fall work extends the same
+method to calendar and cross-agent datasets and adds repeated-run statistics once a
+seeded test account exists.</p>
+<h3>9.4 PERT Chart - Semester B Critical Path (Fall 2026)</h3>
+<p>Figure 11 shows the Semester B critical path and parallel evaluation track.</p>
+<p><img src="/Users/hahaharshi/295A/Oprina/docs/images/wb2_pert_semester_b.png" width="480" /></p>
+<p><em>Figure 11. Semester B PERT chart / critical path.</em></p>
+<p><strong>Critical path:</strong> Core integration -&gt; Deployment -&gt; User study -&gt; Analysis -&gt; Final report
+(about 16 weeks along the critical path).</p>
+<p><strong>Parallel work:</strong> Evaluation (Step 3) can run alongside deployment (Step 2) and feeds
+results into analysis (Step 5). It does not block deployment or the user study, consistent
+with the Semester A PERT approach in Section 9.2.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Task</th>
+<th>Duration</th>
+<th>Depends On</th>
+<th>Owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Finish core integration (agents, voice, avatar, backend hardening)</td>
+<td>4 weeks</td>
+<td>Semester A prototype</td>
+<td>All</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Cloud deployment (backend, agents, frontend)</td>
+<td>3 weeks</td>
+<td>Step 1</td>
+<td>Daniel/Krishna/Harshitha</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Extend evaluation to calendar/cross-agent + repeated-run statistics</td>
+<td>3 weeks</td>
+<td>Step 1 (can overlap Step 2; feeds Step 5)</td>
+<td>Krishna</td>
+</tr>
+<tr>
+<td>4</td>
+<td>User study design and execution</td>
+<td>4 weeks</td>
+<td>Step 2</td>
+<td>Bharath/All</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Data analysis and results</td>
+<td>2 weeks</td>
+<td>Steps 4 and 3</td>
+<td>Krishna</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Final report and presentation</td>
+<td>3 weeks</td>
+<td>Step 5</td>
+<td>All</td>
+</tr>
+</tbody>
+</table>
+<h3>9.5 Closing Summary for Workbook 2</h3>
+<p>Workbook 2 shows that Oprina moved from architecture planning to a working prototype with
+measured results. Core infrastructure, agent routing on Vertex AI Agent Engine, live
+Gmail/Calendar OAuth, evaluation baselines, and database RLS were completed or verified
+during this reporting period. Remaining Semester B work focuses on broader evaluation,
+deployment hardening, user study, and final reporting - not on restarting the prototype
+from scratch.</p>
+</body>
+</html>

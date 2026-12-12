@@ -1,0 +1,129 @@
+{
+  "baseline": "rule_based (deterministic keyword matcher, no LLM)",
+  "total_cases": 8,
+  "tool_selection_accuracy": 0.5,
+  "argument_accuracy": 0.5,
+  "results": [
+    {
+      "eval_id": "email-send-basic",
+      "prompt": "Send an email to oprina123789@gmail.com with subject 'Test Message' and body 'This is a test email from the evaluation system.'",
+      "expected_tool": "gmail_send_message",
+      "expected_args": {
+        "to": "oprina123789@gmail.com",
+        "subject": "Test Message",
+        "body": "This is a test email from the evaluation system."
+      },
+      "baseline_tool": "gmail_send_message",
+      "baseline_args": {
+        "to": "oprina123789@gmail.com",
+        "subject": "Test Message",
+        "body": "This is a test email from the evaluation system."
+      },
+      "tool_match": true,
+      "args_match": true
+    },
+    {
+      "eval_id": "email-list-recent",
+      "prompt": "Show me my 3 most recent emails",
+      "expected_tool": "gmail_list_messages",
+      "expected_args": {
+        "query": "",
+        "max_results": 3
+      },
+      "baseline_tool": "gmail_list_messages",
+      "baseline_args": {
+        "query": "",
+        "max_results": 3
+      },
+      "tool_match": true,
+      "args_match": true
+    },
+    {
+      "eval_id": "email-search-recent",
+      "prompt": "Search for emails from the last week",
+      "expected_tool": "gmail_search_messages",
+      "expected_args": {
+        "search_query": "newer_than:7d",
+        "max_results": 10
+      },
+      "baseline_tool": "gmail_search_messages",
+      "baseline_args": {
+        "search_query": "newer_than:7d",
+        "max_results": 10
+      },
+      "tool_match": true,
+      "args_match": true
+    },
+    {
+      "eval_id": "email-profile-check",
+      "prompt": "Show me my Gmail profile information",
+      "expected_tool": "gmail_get_profile",
+      "expected_args": {},
+      "baseline_tool": "gmail_get_profile",
+      "baseline_args": {},
+      "tool_match": true,
+      "args_match": true
+    },
+    {
+      "eval_id": "email-reply-basic",
+      "prompt": "Reply to message msg_123 saying 'Thanks for the update, I will review it today.'",
+      "expected_tool": "gmail_reply_to_message",
+      "expected_args": {
+        "message_id": "msg_123",
+        "reply_body": "Thanks for the update, I will review it today."
+      },
+      "baseline_tool": "gmail_list_messages",
+      "baseline_args": {
+        "query": "",
+        "max_results": 10
+      },
+      "tool_match": false,
+      "args_match": false
+    },
+    {
+      "eval_id": "email-markread-basic",
+      "prompt": "Mark message msg_456 as read",
+      "expected_tool": "gmail_mark_as_read",
+      "expected_args": {
+        "message_id": "msg_456"
+      },
+      "baseline_tool": "gmail_list_messages",
+      "baseline_args": {
+        "query": "",
+        "max_results": 10
+      },
+      "tool_match": false,
+      "args_match": false
+    },
+    {
+      "eval_id": "email-delete-basic",
+      "prompt": "Delete the message with id msg_789",
+      "expected_tool": "gmail_delete_message",
+      "expected_args": {
+        "message_id": "msg_789"
+      },
+      "baseline_tool": "gmail_list_messages",
+      "baseline_args": {
+        "query": "",
+        "max_results": 10
+      },
+      "tool_match": false,
+      "args_match": false
+    },
+    {
+      "eval_id": "email-star-basic",
+      "prompt": "Star the email msg_321",
+      "expected_tool": "gmail_star_message",
+      "expected_args": {
+        "message_id": "msg_321"
+      },
+      "baseline_tool": "gmail_list_messages",
+      "baseline_args": {
+        "query": "",
+        "max_results": 10
+      },
+      "tool_match": false,
+      "args_match": false
+    }
+  ]
+}

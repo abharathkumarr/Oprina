@@ -7,6 +7,15 @@ This version includes session management with Vertex AI integration, OAuth,
 voice services, avatar session tracking, and automatic background token refresh.
 """
 
+import os
+
+# On some macOS setups the system DNS resolver advertises an IPv6 link-local
+# nameserver (fe80::...) that gRPC's default "ares" resolver cannot query,
+# causing intermittent "hostname lookup error" / "No agent session found"
+# failures when talking to Vertex AI. Forcing the native (getaddrinfo) resolver
+# avoids this. Must be set before grpc/vertexai establish any channel.
+os.environ.setdefault("GRPC_DNS_RESOLVER", "native")
+
 import time
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware

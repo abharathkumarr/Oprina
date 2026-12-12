@@ -63,6 +63,7 @@ const DashboardPage: React.FC = () => {
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessingVoice, setIsProcessingVoice] = useState(false);
+  const [isSendingText, setIsSendingText] = useState(false);
   const [audioChunks, setAudioChunks] = useState<Blob[]>([]);
   const [recordingError, setRecordingError] = useState<string | null>(null);
   const [audioStream, setAudioStream] = useState<MediaStream | null>(null);
@@ -946,6 +947,100 @@ const DashboardPage: React.FC = () => {
     }
   };
 
+  // Send a typed text message to the API (fallback input alongside voice)
+  const sendTextMessageToApi = async (text: string, sessionId: string) => {
+    const token = await getUserToken();
+    if (!token) {
+      throw new Error('Authentication required');
+    }
+
+    console.log('📤 Sending text message to API...');
+
+    const response = await fetch(`${BACKEND_API_URL}/api/v1/voice/text-message`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        session_id: sessionId,
+        text,
+        include_audio_response: true,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      throw new Error(`API Error: ${response.status} - ${errorData}`);
+    }
+
+    const result = await response.json();
+    console.log('📨 Text API response:', result);
+
+    if (!result.success) {
+      throw new Error(result.error || 'Text processing failed');
+    }
+
+    return result;
+  };
+
+  const handleSendText = useCallback(async (text: string) => {
+    try {
+      setIsSendingText(true);
+      setRecordingError(null);
+
+      let sessionId = activeSessionId;
+      if (!sessionId) {
+        console.log('⌨️ Auto-creating session for text interaction');
+        const newSession = await createNewSession();
+        sessionId = newSession?.session_id || null;
+        if (!sessionId) {
+          throw new Error('Could not create a session. Please try again.');
+        }
+      }
+
+      const apiResponse = await sendTextMessageToApi(text, sessionId);
+
+      const userMessage: Message = {
+        id: (apiResponse.chat_response.message_id || Date.now().toString()) + '_user',
+        sender: 'user',
+        text: apiResponse.transcription.text,
+        timestamp: new Date(),
+      };
+
+      const assistantMessage: Message = {
+        id: apiResponse.chat_response.message_id || Date.now().toString() + '_assistant',
+        sender: 'assistant',
+        text: apiResponse.chat_response.text,
+        timestamp: new Date(),
+      };
+
+      setMessages(prev => [...prev, userMessage, assistantMessage]);
+
+      if (apiResponse.audio_response && !isMuted) {
+        if (useStaticAvatar) {
+          await playAudioResponse(apiResponse.audio_response.audio_content);
+        } else if (streamingAvatarRef.current && avatarReady) {
+          try {
+            await streamingAvatarRef.current.speak(apiResponse.chat_response.text);
+          } catch (speakError) {
+            console.error('❌ Avatar speak failed, falling back to background audio:', speakError);
+            await playAudioResponse(apiResponse.audio_response.audio_content);
+          }
+        } else {
+          await playAudioResponse(apiResponse.audio_response.audio_content);
+        }
+      }
+
+      console.log('✅ Text message processed successfully');
+    } catch (error) {
+      console.error('Text processing error:', error);
+      setRecordingError(error instanceof Error ? error.message : 'Text processing failed');
+    } finally {
+      setIsSendingText(false);
+    }
+  }, [activeSessionId, isMuted, useStaticAvatar, avatarReady]);
+
   // Updated voice interaction handlers with activity tracking
   const handleStartListening = useCallback(async () => {
     // Auto-create session when user starts talking if none exists
@@ -1446,6 +1541,8 @@ const DashboardPage: React.FC = () => {
                   messages={messages}
                   activeSessionId={activeSessionId}
                   isLoading={isLoadingMessages}
+                  onSendText={handleSendText}
+                  isSendingText={isSendingText}
                 />
               </div>
             </div>

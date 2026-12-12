@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import '../styles/ConversationDisplay.css';
 
 interface Message {
@@ -12,14 +12,50 @@ interface ConversationDisplayProps {
   messages: Message[];
   activeSessionId: string | null;
   isLoading?: boolean;
+  onSendText?: (text: string) => void | Promise<void>;
+  isSendingText?: boolean;
 }
 
 const ConversationDisplay: React.FC<ConversationDisplayProps> = ({
   messages,
   activeSessionId,
   isLoading = false,
+  onSendText,
+  isSendingText = false,
 }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [textInput, setTextInput] = useState('');
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = textInput.trim();
+    if (!trimmed || !onSendText || isSendingText) return;
+    onSendText(trimmed);
+    setTextInput('');
+  };
+
+  const renderTextInputBar = () => {
+    if (!onSendText) return null;
+    return (
+      <form className="conversation-text-input-bar" onSubmit={handleSubmit}>
+        <input
+          type="text"
+          className="conversation-text-input"
+          placeholder="Type a message (useful for emails, links, exact names)..."
+          value={textInput}
+          onChange={(e) => setTextInput(e.target.value)}
+          disabled={isSendingText}
+        />
+        <button
+          type="submit"
+          className="conversation-text-send-button"
+          disabled={isSendingText || !textInput.trim()}
+        >
+          {isSendingText ? '...' : 'Send'}
+        </button>
+      </form>
+    );
+  };
 
   useEffect(() => {
     if (messagesEndRef.current) {
@@ -50,11 +86,12 @@ const ConversationDisplay: React.FC<ConversationDisplayProps> = ({
               <p>Start speaking to Oprina</p>
               <small>Use the microphone button to begin a conversation</small>
               <div className="instruction-hint">
-                💡 Your session will be created automatically when you start talking
+                💡 Your session will be created automatically when you start talking or typing
               </div>
             </div>
           </div>
         </div>
+        {renderTextInputBar()}
       </div>
     );
   }
@@ -118,6 +155,8 @@ const ConversationDisplay: React.FC<ConversationDisplayProps> = ({
           <p>🎤 This conversation is ready for voice interaction</p>
         </div>
       )}
+
+      {renderTextInputBar()}
     </div>
   );
 };
